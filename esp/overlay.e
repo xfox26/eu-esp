@@ -1,21 +1,11 @@
---****
--- == ESP Binary Overlay Packager & Reader (`"ESP1"`)
---
--- Appends static assets from `public/` to the end of a compiled executable and
--- loads them back at runtime with lock-free `shared_freeze()` storage for small
--- files and on-demand `seek` reads for large files.
+--**
+-- Binary overlay (`"ESP1"`) packager and runtime reader for single-executable
+-- static assets with lock-free `shared_freeze()` caching and `seek` fallback.
 --
 -- Overlay layout at EOF:
 -- 1. Concatenated raw contents of all files in `public/`
--- 2. Serialized index table:
---    - `u32 LE` entry_count
---    - per entry: `u32 url_len`, `url_bytes`, `u64 offset`, `u64 size`,
---                 `u32 mime_len`, `mime_bytes`, `u32 etag_len`, `etag_bytes`
--- 3. Fixed 16-byte footer:
---    - 4 bytes magic: `"ESP1"`
---    - 8 bytes LE: `overlay_start_offset` (absolute offset in executable)
---    - 4 bytes LE: `index_size` (byte length of index table before footer)
---
+-- 2. Serialized little-endian index table (`url_path`, `offset`, `size`, `mime_type`, `etag`)
+-- 3. Fixed 16-byte footer: `"ESP1"` + `u64 LE overlay_start_offset` + `u32 LE index_size`
 
 namespace esp_overlay
 
@@ -26,7 +16,9 @@ include std/hash.e
 include std/map.e
 include std/thread.e
 
+--** Binary magic signature stored in the final 16-byte overlay footer.
 public constant ESP_OVERLAY_MAGIC = "ESP1"
+--** Fixed byte size of the overlay footer (`4` magic + `8` offset + `4` index size).
 public constant ESP_OVERLAY_FOOTER_SIZE = 16
 constant DEFAULT_FREEZE_THRESHOLD = 262144   -- 256 KiB
 

@@ -1,15 +1,7 @@
---****
--- == ESP Multi-Thread HTTP/1.1 Server
---
--- Supports two execution modes with zero changes to `.esp` pages:
--- * `ESP_DEV`  — hot-reload via isolated `eui` subprocess checking file + include mtimes
--- * `ESP_PROD` — in-process OS worker pool (`std/thread.e`) with buffered channel
---                and per-request crash isolation (`std/try.e` / `THREAD_CRASH_ISOLATE`)
---
--- Static assets are served from the `"ESP1"` binary overlay when present (with
--- lock-free `shared_freeze()` reads), falling back to disk directories with
--- MIME detection, traversal protection, and `ETag` / `304 Not Modified`.
---
+--**
+-- Multi-thread HTTP/1.1 server with routing, middleware, static `ETag`/`304`,
+-- `"ESP1"` overlay loading, graceful shutdown, `ESP_DEV` hot-reload, and
+-- `ESP_PROD` native OS worker pool with `try_call()` crash isolation.
 
 namespace esp_server
 
@@ -30,7 +22,9 @@ public include esp/compiler.e
 public include esp/overlay.e
 public include esp/multipart.e
 
+--** Development mode: hot-reload `.esp` pages via isolated `eui` subprocess.
 public constant ESP_DEV  = 1
+--** Production mode: in-process native OS worker pool with `try_call()` crash isolation.
 public constant ESP_PROD = 2
 
 constant DEFAULT_PORT             = 8080

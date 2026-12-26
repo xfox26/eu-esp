@@ -234,31 +234,32 @@ flowchart TD
 ---
 
 ## Bloco 9 — Validação Final Obrigatória (Critérios de `prompt_inicial.md`)
-**Status:** `[ ]` Pendente  
+**Status:** `[x]` Concluído (100% PASS + docs revisadas)
 **Objetivo:** Executar e registrar resultados reais de todas as validações antes de concluir a v1.
 
 ### 1. Suíte de Testes Unitários (`eutest` / `eui`)
-- [ ] `tests/test_http.ex` PASS
-- [ ] `tests/test_compiler.ex` PASS
-- [ ] `tests/test_overlay.ex` PASS
-- [ ] `tests/test_multipart.ex` PASS
-- [ ] `tests/test_server.ex` PASS
+- [x] `tests/test_http.ex` PASS
+- [x] `tests/test_compiler.ex` PASS
+- [x] `tests/test_overlay.ex` PASS
+- [x] `tests/test_multipart.ex` PASS
+- [x] `tests/test_server.ex` PASS
 
 ### 2. Integração em `ESP_DEV`
-- [ ] `GET /` → HTTP `200`
-- [ ] `GET /?nome=<script>` → HTML escapado (`&lt;script&gt;`, sem XSS)
-- [ ] `POST /upload` (multipart) → arquivo salvo com nome seguro
-- [ ] `GET /css/style.css` → MIME `text/css` + `ETag`
-- [ ] Edição ao vivo de `demo/pages/index.esp` → próximo `curl` reflete a mudança sem reiniciar
+- [x] `GET /` → HTTP `200`
+- [x] `GET /?nome=<script>` → HTML escapado (`Olá, &lt;script&gt;alert(1)&lt;/script&gt;!`, sem XSS)
+- [x] `POST /upload` (multipart) → HTTP `200`, arquivo salvo com nome seguro (`uploads/dev_safe.txt`)
+- [x] `GET /css/style.css` → HTTP `200`, MIME `text/css; charset=utf-8` + `ETag`
+- [x] Edição ao vivo de `demo/pages/index.esp` → próximo `curl` reflete a mudança sem reiniciar (`HOT_RELOAD_VERIFIED_LIVE`)
 
 ### 3. Executável Único Portátil em Diretório Isolado (`/tmp/esp_isolated_test`)
-- [ ] Gerar binário com `tools/esp_build.ex` no `demo/`
-- [ ] Copiar **apenas o binário** para `/tmp/esp_isolated_test` (sem `pages/` e sem `public/`)
-- [ ] `GET /` → HTTP `200` + `app_inc` incrementando corretamente sob requisições concorrentes paralelas
-- [ ] `GET /css/style.css` → servido do overlay `"ESP1"` + `304 Not Modified` ao enviar `If-None-Match`
-- [ ] `POST /upload` → multipart gravando em `./uploads/`
-- [ ] `GET /crash` → HTTP `500` seguido de `GET /` → HTTP `200`
-- [ ] Limpeza de diretórios temporários (`/tmp/esp_isolated_test`, `.esp_cache/`, `build_gen/`, `tmp/`) e `git status` limpo
+- [x] Gerar binário com `tools/esp_build.ex` no `demo/` (`tmp/demo_esp`, 952.934 bytes, 1 asset)
+- [x] Copiar **apenas o binário** para `/tmp/esp_isolated_test` (sem `pages/` e sem `public/`)
+- [x] `GET /` → 20/20 HTTP `200` paralelos + `app_inc` exato (`visits=21` na requisição seguinte)
+- [x] `GET /css/style.css` → servido do overlay `"ESP1"` (`200`, `text/css`, `ETag`) + `304 Not Modified` ao enviar `If-None-Match`
+- [x] `POST /upload` → HTTP `200`, multipart gravando em `./uploads/iso_saved.txt`
+- [x] `GET /crash` → HTTP `500` seguido de `GET /` → HTTP `200` (`visits=22`)
+- [x] Revisão de docstrings `--**` (`esp/*.e`), geração de `docs/API.md` (77 rotinas, 4 constantes), `docs/README.md` e atualização de `README.md`
+- [x] Limpeza de diretórios temporários (`/tmp/esp_isolated_test`, `.esp_cache/`, `build_gen/`, `tmp/`, `uploads/`) e `git status` limpo
 
 ---
 

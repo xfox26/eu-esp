@@ -1,10 +1,7 @@
---****
--- == ESP Safe `multipart/form-data` Parser
---
--- Parses form fields and binary file uploads with configurable
--- `max_upload_bytes`, filename sanitization via `esp_safe_filename()`,
--- collision-free temp file creation in `upload_tmp_dir`, and cleanup helpers.
---
+--**
+-- Safe `multipart/form-data` parser with configurable `max_upload_bytes`,
+-- filename sanitization via `esp_safe_filename()`, collision-free temp file
+-- creation in `upload_tmp_dir`, and cleanup helpers.
 
 namespace esp_multipart
 

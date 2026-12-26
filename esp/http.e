@@ -1,15 +1,12 @@
---****
--- == ESP HTTP Context, Request/Response, Upload, Session & App API
---
--- Public runtime API used by `.esp` pages and route handlers in both
--- `ESP_DEV` (isolated subprocess) and `ESP_PROD` (native OS worker threads).
+--**
+-- Per-request/thread HTTP context API (`req_*`, `res_*`, `session_*`, `app_*`,
+-- uploads, and `html_escape` / `url_encode` / `url_decode` / `esp_safe_filename`).
 --
 -- In `ESP_PROD`, each worker thread inherits its own isolated snapshot of all
 -- module-level request/response variables when spawned by `thread_create()`,
 -- so per-request context requires zero locking. Application and session
 -- stores use shared handles (`smap_create`, `shared_create`, `mutex_create`)
 -- initialized on the main thread before workers start.
---
 
 namespace esp_http
 

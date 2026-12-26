@@ -2,19 +2,42 @@
 
 Multi-thread HTTP/1.1 server and classic-ASP-style `.esp` dynamic page engine for [Threaded Euphoria](https://github.com/xfox26/threaded_euphoria) (Linux & Windows).
 
-## Features (Planned v1)
+## Features (v1)
 
 - Multi-thread HTTP/1.1 server (`accept` loop + buffered channel + native OS worker pool via `std/thread.e`)
-- `.esp` template preprocessor (`<% %>`, `<%= %>` with XSS escaping, `<%== %>`, `<%@ include %>`)
-- Safe `multipart/form-data` uploads with size limits and temp file cleanup
-- `ESP_DEV` hot-reload via isolated subprocess
-- `ESP_PROD` in-process worker pool with per-request crash isolation (`THREAD_CRASH_ISOLATE`)
+- `.esp` template preprocessor (`<% %>`, `<%= %>` with XSS escaping, `<%== %>`, `<%@ include %>` with circular include detection)
+- Safe `multipart/form-data` uploads with `max_upload_bytes`, `esp_safe_filename()`, and automatic temp file cleanup
+- `ESP_DEV` hot-reload via isolated `eui` subprocess (invalidates on page or include changes)
+- `ESP_PROD` in-process worker pool with per-request crash isolation (`std/try.e` / `THREAD_CRASH_ISOLATE`)
 - Portable single-file executable packaging with `"ESP1"` binary overlay (`tools/esp_build.ex`)
-- Static file serving with MIME detection and `ETag` / `304 Not Modified`
+- Static file serving with MIME detection, path traversal protection, and `ETag` / `304 Not Modified`
 
-## Specification
+## Quick Start
 
-See [prompt_inicial.md](prompt_inicial.md) for the full design and validation criteria, and [AGENTS.md](AGENTS.md) for project conventions.
+Run the demo in hot-reload development mode:
+
+```bash
+eui demo/server.ex --port 8080
+```
+
+Build a self-contained portable binary (`ESP_PROD_BUNDLE` + `"ESP1"` overlay):
+
+```bash
+eui tools/esp_build.ex demo -o tmp/demo_esp
+```
+
+Run tests:
+
+```bash
+eutest -verbose tests/test_http.ex tests/test_compiler.ex tests/test_overlay.ex tests/test_multipart.ex tests/test_server.ex
+```
+
+## Documentation
+
+- [Documentation Overview](docs/README.md)
+- [API Reference](docs/API.md) — all 77 public routines and 4 constants in `esp/*.e`
+- [Roadmap](ROADMAP.md) — implementation status and Bloco 10 (edge cases & benchmarks)
+- [Specification](prompt_inicial.md) & [Conventions](AGENTS.md)
 
 ## License
 

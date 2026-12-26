@@ -1,0 +1,737 @@
+# eu-esp (Euphoria Server Pages) — API Reference
+
+> Auto-generated from `--**` docstrings in `esp/` by `gen_ext_docs.py`.
+
+## Modules
+
+| Module | Summary | Exports |
+| :--- | :--- | :--- |
+| [`server.e`](#servere) | Multi-thread HTTP/1.1 server with routing, middleware, static `ETag`/`304`, | 7 routines, 2 constants |
+| [`http.e`](#httpe) | Per-request/thread HTTP context API (`req_*`, `res_*`, `session_*`, `app_*`, | 49 routines, 0 constants |
+| [`multipart.e`](#multiparte) | Safe `multipart/form-data` parser with configurable `max_upload_bytes`, | 3 routines, 0 constants |
+| [`compiler.e`](#compilere) | `.esp` to `.e` template preprocessor and `routes_gen.e` generator. | 5 routines, 0 constants |
+| [`overlay.e`](#overlaye) | Binary overlay (`"ESP1"`) packager and runtime reader for single-executable | 13 routines, 2 constants |
+
+## `server.e`
+
+Multi-thread HTTP/1.1 server with routing, middleware, static `ETag`/`304`,
+`"ESP1"` overlay loading, graceful shutdown, `ESP_DEV` hot-reload, and
+`ESP_PROD` native OS worker pool with `try_call()` crash isolation.
+
+### Constants
+
+| Name | Value | Description |
+| :--- | :--- | :--- |
+| `ESP_DEV` | `1` | Development mode: hot-reload `.esp` pages via isolated `eui` subprocess. |
+| `ESP_PROD` | `2` | Production mode: in-process native OS worker pool with `try_call()` crash isolation. |
+
+### Routines
+
+#### `esp_create`
+
+```euphoria
+public function esp_create(map:map config)
+```
+
+Create a new ESP server instance configured by `config` (`std/map`).
+Supported keys: `"host"` (`"127.0.0.1"`), `"port"` (`8080`), `"workers"`
+(`0` = `thread_cpu_count()`), `"mode"` (`ESP_DEV` or `ESP_PROD`),
+`"pages_dir"`, `"static_dir"`, `"max_body_bytes"`, `"max_upload_bytes"`
+(10 MiB), `"upload_tmp_dir"` (`"./tmp/uploads"`), `"cache_dir"` (`".esp_cache"`),
+`"eui_path"`.
+
+#### `esp_route`
+
+```euphoria
+public procedure esp_route(integer srv, sequence method, sequence path, integer handler_rid)
+```
+
+Register a route handler (`routine_id` of a 0-arg procedure) for `method`
+(e.g. `"GET"`, `"POST"`, or `"*"`) and `path` (supports `:param` segments).
+
+#### `esp_static`
+
+```euphoria
+public procedure esp_static(integer srv, sequence url_prefix, sequence dir_path)
+```
+
+Mount a static directory at `url_prefix` (e.g. `"/css"` -> `"./public/css"`).
+
+#### `esp_use`
+
+```euphoria
+public procedure esp_use(integer srv, integer middleware_rid)
+```
+
+Register a middleware (`routine_id` of a 0-arg procedure) executed before handlers.
+
+#### `esp_stop`
+
+```euphoria
+public procedure esp_stop(integer srv)
+```
+
+Signal a running server to perform a graceful shutdown.
+
+#### `esp_server_is_running`
+
+```euphoria
+public function esp_server_is_running(integer srv)
+```
+
+Return `1` if the server is currently bound and accepting connections.
+
+#### `esp_start`
+
+```euphoria
+public procedure esp_start(integer srv)
+```
+
+Start the HTTP/1.1 accept loop and worker pool. Blocks until `esp_stop(srv)`.
+
+## `http.e`
+
+Per-request/thread HTTP context API (`req_*`, `res_*`, `session_*`, `app_*`,
+uploads, and `html_escape` / `url_encode` / `url_decode` / `esp_safe_filename`).
+
+In `ESP_PROD`, each worker thread inherits its own isolated snapshot of all
+module-level request/response variables when spawned by `thread_create()`,
+so per-request context requires zero locking. Application and session
+stores use shared handles (`smap_create`, `shared_create`, `mutex_create`)
+initialized on the main thread before workers start.
+
+### Routines
+
+#### `html_escape`
+
+```euphoria
+public function html_escape(object s)
+```
+
+Escape HTML special characters (`&`, `<`, `>`, `"`, `'`) to prevent XSS.
+
+#### `url_encode`
+
+```euphoria
+public function url_encode(sequence s)
+```
+
+Percent-encode a string according to RFC 3986.
+
+#### `url_decode`
+
+```euphoria
+public function url_decode(sequence s)
+```
+
+Decode a percent-encoded URL string (`+` becomes space, `%XX` becomes byte).
+Invalid `%` sequences are preserved literally.
+
+#### `esp_safe_filename`
+
+```euphoria
+public function esp_safe_filename(sequence raw_name)
+```
+
+Sanitize an uploaded filename, stripping path traversal (`../`), directory
+separators (`/` and `\`), control/forbidden characters, and Windows reserved names.
+Returns `""` if no safe filename remains.
+
+#### `esp_ctx_reset`
+
+```euphoria
+public procedure esp_ctx_reset()
+```
+
+Ensure a fresh, empty request/response context for the current thread.
+
+#### `esp_ctx_set_request`
+
+```euphoria
+public procedure esp_ctx_set_request(map:map req)
+```
+
+Populate the active request context from a map.
+Recognized keys: `"method"`, `"path"`, `"query"`, `"form"`, `"params"`,
+`"headers"`, `"cookies"`, `"body"`, `"ip"`, `"uploads"`.
+
+#### `esp_ctx_set_route_params`
+
+```euphoria
+public procedure esp_ctx_set_route_params(map:map params)
+```
+
+Set route parameters extracted by the router.
+
+#### `esp_ctx_set_uploads`
+
+```euphoria
+public procedure esp_ctx_set_uploads(map:map files_map)
+```
+
+Set parsed uploaded files map (`field -> sequence of file_info maps`).
+
+#### `esp_ctx_set_session_id`
+
+```euphoria
+public procedure esp_ctx_set_session_id(sequence sid)
+```
+
+Explicitly set the active session ID (used by `ESP_DEV` runner or tests).
+
+#### `esp_ctx_get_session_id`
+
+```euphoria
+public function esp_ctx_get_session_id()
+```
+
+Return the current session ID (`""` if no session has been started yet).
+
+#### `esp_ctx_is_ended`
+
+```euphoria
+public function esp_ctx_is_ended()
+```
+
+Return `1` if `res_end()` has been called for the active request.
+
+#### `esp_ctx_get_saved_uploads`
+
+```euphoria
+public function esp_ctx_get_saved_uploads()
+```
+
+Return the list of temporary upload paths already saved via `req_file_save()`.
+
+#### `esp_ctx_get_uploads_to_cleanup`
+
+```euphoria
+public function esp_ctx_get_uploads_to_cleanup()
+```
+
+Return all temporary upload paths that have not been moved via `req_file_save()`.
+
+#### `esp_ctx_cleanup_uploads`
+
+```euphoria
+public procedure esp_ctx_cleanup_uploads()
+```
+
+Delete all temporary uploaded files that were not saved with `req_file_save()`.
+
+#### `esp_ctx_get_response`
+
+```euphoria
+public function esp_ctx_get_response()
+```
+
+Snapshot the current response state as a map containing:
+`"status"`, `"headers"` (list of `{name, value}`), `"cookies"` (list of strings),
+`"body"`, `"ended"`, and `"session_id"`.
+
+#### `req_method`
+
+```euphoria
+public function req_method()
+```
+
+Return the HTTP method of the current request (e.g. `"GET"`, `"POST"`).
+
+#### `req_path`
+
+```euphoria
+public function req_path()
+```
+
+Return the decoded path of the current request (without query string).
+
+#### `req_query`
+
+```euphoria
+public function req_query(sequence name, object def = "")
+```
+
+Return a query string parameter by name, or `def` if missing.
+
+#### `req_form`
+
+```euphoria
+public function req_form(sequence name, object def = "")
+```
+
+Return a POST form field by name, or `def` if missing.
+
+#### `req_param`
+
+```euphoria
+public function req_param(sequence name, object def = "")
+```
+
+Return a parameter checking route params first, then query string, then form body.
+
+#### `req_header`
+
+```euphoria
+public function req_header(sequence name, object def = "")
+```
+
+Return a request header value (case-insensitive), or `def` if missing.
+
+#### `req_cookie`
+
+```euphoria
+public function req_cookie(sequence name, object def = "")
+```
+
+Return a request cookie value by name, or `def` if missing.
+
+#### `req_body`
+
+```euphoria
+public function req_body()
+```
+
+Return the raw request body bytes/string.
+
+#### `req_ip`
+
+```euphoria
+public function req_ip()
+```
+
+Return the remote client IP address.
+
+#### `req_has_file`
+
+```euphoria
+public function req_has_file(sequence field)
+```
+
+Return `1` if at least one file was uploaded under `field`, else `0`.
+
+#### `req_files`
+
+```euphoria
+public function req_files(sequence field)
+```
+
+Return all uploaded file info maps for `field` (or `{}` if none).
+
+#### `req_file`
+
+```euphoria
+public function req_file(sequence field)
+```
+
+Return the first uploaded file info map for `field` containing
+`"filename"`, `"content_type"`, `"size"`, and `"tmp_path"`, or `0` if absent.
+
+#### `req_file_bytes`
+
+```euphoria
+public function req_file_bytes(object file_info)
+```
+
+Read the raw binary bytes of an uploaded file from its `"tmp_path"`.
+
+#### `req_file_save`
+
+```euphoria
+public function req_file_save(object file_info, sequence dest_path)
+```
+
+Move an uploaded temporary file to `dest_path`, creating parent directories
+if needed, and mark it saved so automatic cleanup will not remove it.
+Returns `1` on success, `0` on failure.
+
+#### `res_write`
+
+```euphoria
+public procedure res_write(object data)
+```
+
+Append raw data (text, bytes, or converted value) to the response body.
+
+#### `res_write_escaped`
+
+```euphoria
+public procedure res_write_escaped(object data)
+```
+
+Convert `data` to string, HTML-escape it, and append to the response body.
+
+#### `res_writeln`
+
+```euphoria
+public procedure res_writeln(object data)
+```
+
+Append data followed by `\n` to the response body.
+
+#### `res_status`
+
+```euphoria
+public procedure res_status(integer code)
+```
+
+Set the HTTP response status code (e.g. `200`, `404`, `500`).
+
+#### `res_header`
+
+```euphoria
+public procedure res_header(sequence name, sequence value)
+```
+
+Set a response header (replaces any previous header with the same name, case-insensitive).
+
+#### `res_cookie`
+
+```euphoria
+public procedure res_cookie(sequence name, sequence val, object opts = 0)
+```
+
+Append a `Set-Cookie` header.
+Optional `opts` map keys: `"path"`, `"domain"`, `"max_age"`, `"expires"`,
+`"http_only"`, `"secure"`, `"same_site"`.
+
+#### `res_redirect`
+
+```euphoria
+public procedure res_redirect(sequence url, integer code = 302)
+```
+
+Respond with an HTTP redirect to `url` (default `302`) and end the response.
+
+#### `res_json`
+
+```euphoria
+public procedure res_json(object data, integer code = 200)
+```
+
+Respond with JSON content and HTTP status `code` (default `200`).
+Accepts a raw JSON string (`{...}`, `[...]`, `true`, `false`, `null`),
+a plain string (JSON-quoted), a sequence (JSON array), or a `std/map` (JSON object).
+
+#### `res_clear`
+
+```euphoria
+public procedure res_clear()
+```
+
+Clear the buffered response body.
+
+#### `res_end`
+
+```euphoria
+public procedure res_end()
+```
+
+Mark the response as finished so subsequent writes are ignored.
+
+#### `session_get`
+
+```euphoria
+public function session_get(object key, object def = 0)
+```
+
+Retrieve a value from the current client session, or `def` if missing.
+
+#### `session_set`
+
+```euphoria
+public procedure session_set(object key, object val)
+```
+
+Store a value in the current client session, creating a session ID cookie if needed.
+
+#### `session_destroy`
+
+```euphoria
+public procedure session_destroy()
+```
+
+Destroy the current client session and expire its `ESP_SID` cookie.
+
+#### `app_get`
+
+```euphoria
+public function app_get(object key, object def = 0)
+```
+
+Retrieve an application-wide shared value, or `def` if missing.
+
+#### `app_set`
+
+```euphoria
+public procedure app_set(object key, object val)
+```
+
+Store an application-wide shared value visible to all worker threads.
+
+#### `app_inc`
+
+```euphoria
+public function app_inc(object key, atom delta = 1)
+```
+
+Atomically increment an application-wide numeric counter by `delta` (default `1`)
+using `std/thread.e:shared_add()` and return the updated value.
+
+#### `esp_session_export_current`
+
+```euphoria
+public function esp_session_export_current()
+```
+
+Export the active session snapshot (`{sid, dirty, destroyed, pairs}`).
+
+#### `esp_session_apply`
+
+```euphoria
+public procedure esp_session_apply(sequence sid, integer destroyed, sequence pairs)
+```
+
+Apply a session snapshot returned by an `ESP_DEV` subprocess.
+
+#### `esp_app_export_all`
+
+```euphoria
+public function esp_app_export_all()
+```
+
+Export all application-wide keys and values as `{ {key, val}, ... }`.
+
+#### `esp_app_apply_all`
+
+```euphoria
+public procedure esp_app_apply_all(sequence pairs)
+```
+
+Merge `{ {key, val}, ... }` into the application store (used by `ESP_DEV`).
+
+## `multipart.e`
+
+Safe `multipart/form-data` parser with configurable `max_upload_bytes`,
+filename sanitization via `esp_safe_filename()`, collision-free temp file
+creation in `upload_tmp_dir`, and cleanup helpers.
+
+### Routines
+
+#### `esp_multipart_cleanup_paths`
+
+```euphoria
+public procedure esp_multipart_cleanup_paths(sequence paths)
+```
+
+Delete all temporary file paths in `paths` that still exist on disk.
+
+#### `esp_extract_boundary`
+
+```euphoria
+public function esp_extract_boundary(sequence content_type)
+```
+
+Extract the `boundary` parameter from a `multipart/form-data` `Content-Type` header.
+Returns `""` if missing or not multipart.
+
+#### `esp_parse_multipart`
+
+```euphoria
+public function esp_parse_multipart(sequence content_type, sequence raw_body, atom max_upload_bytes = DEFAULT_MAX_UPLOAD_BYTES, sequence upload_tmp_dir = "./tmp/uploads")
+```
+
+Parse a `multipart/form-data` request body safely.
+Uploaded files are written to `upload_tmp_dir` with sanitized filenames and
+checked against `max_upload_bytes` (default 10 MiB). On error or limit
+overflow, any temporary files created during parsing are removed automatically.
+
+Returns a `map` with keys: `"ok"`, `"error"`, `"form"`, `"files"`, `"tmp_paths"`.
+
+## `compiler.e`
+
+`.esp` to `.e` template preprocessor and `routes_gen.e` generator.
+
+Supported tags:
+- `<% code %>` — raw Euphoria code emitted directly
+- `<%= expr %>` — escaped HTML output via `res_write_escaped(expr)`
+- `<%== expr %>` — raw unescaped output via `res_write(expr)`
+- `<%@ include "relative/path.esp" %>` — static include with cycle detection
+
+### Routines
+
+#### `esp_compiler_last_error`
+
+```euphoria
+public function esp_compiler_last_error()
+```
+
+Return the last error message recorded by the compiler.
+
+#### `esp_transpile_source`
+
+```euphoria
+public function esp_transpile_source(sequence esp_path)
+```
+
+Transpile an `.esp` file to Euphoria body code and collect transitive includes.
+Returns `{1, body_code, includes}` on success, or `{0, error_msg, includes}` on failure.
+
+#### `esp_transpile_file`
+
+```euphoria
+public function esp_transpile_file(sequence esp_path, sequence out_e_path, sequence proc_name = "")
+```
+
+Transpile a single `.esp` file into a standalone `.e` module at `out_e_path`.
+Wraps the generated code in a `public procedure esp_page_<slug>()` function
+(or uses `proc_name` if specified). Returns `1` on success, `0` on failure.
+
+#### `esp_get_includes`
+
+```euphoria
+public function esp_get_includes(sequence esp_path)
+```
+
+Return the list of transitive `<%@ include %>` file paths referenced by `esp_path`.
+Returns `{}` if there are no includes or if parsing fails (check `esp_compiler_last_error()`).
+
+#### `esp_build_project`
+
+```euphoria
+public function esp_build_project(sequence pages_dir, sequence out_dir)
+```
+
+Transpile all non-partial `.esp` pages under `pages_dir` into `out_dir` and
+generate `out_dir/routes_gen.e` exporting `esp_register_embedded_pages(integer srv)`.
+Returns `1` on success, `0` on failure.
+
+## `overlay.e`
+
+Binary overlay (`"ESP1"`) packager and runtime reader for single-executable
+static assets with lock-free `shared_freeze()` caching and `seek` fallback.
+
+Overlay layout at EOF:
+1. Concatenated raw contents of all files in `public/`
+2. Serialized little-endian index table (`url_path`, `offset`, `size`, `mime_type`, `etag`)
+3. Fixed 16-byte footer: `"ESP1"` + `u64 LE overlay_start_offset` + `u32 LE index_size`
+
+### Constants
+
+| Name | Value | Description |
+| :--- | :--- | :--- |
+| `ESP_OVERLAY_MAGIC` | `"ESP1"` | Binary magic signature stored in the final 16-byte overlay footer. |
+| `ESP_OVERLAY_FOOTER_SIZE` | `16` | Fixed byte size of the overlay footer (`4` magic + `8` offset + `4` index size). |
+
+### Routines
+
+#### `esp_overlay_last_error`
+
+```euphoria
+public function esp_overlay_last_error()
+```
+
+Return the last overlay error message.
+
+#### `esp_overlay_set_freeze_threshold`
+
+```euphoria
+public procedure esp_overlay_set_freeze_threshold(atom max_bytes)
+```
+
+Set the maximum file size (in bytes) eligible for `shared_freeze()` caching.
+
+#### `esp_mime_type`
+
+```euphoria
+public function esp_mime_type(sequence path)
+```
+
+Determine MIME type from a file path or URL extension.
+
+#### `esp_compute_etag`
+
+```euphoria
+public function esp_compute_etag(sequence bytes)
+```
+
+Compute a deterministic quoted HTTP `ETag` for raw file bytes.
+
+#### `esp_overlay_pack`
+
+```euphoria
+public function esp_overlay_pack(sequence exe_path, sequence public_dir)
+```
+
+Append all files inside `public_dir` plus index and 16-byte `"ESP1"` footer
+to the end of `exe_path`. Returns `1` on success, `0` on failure.
+
+#### `esp_overlay_has`
+
+```euphoria
+public function esp_overlay_has(sequence exe_path = "")
+```
+
+Return `1` if `exe_path` contains a structurally valid `"ESP1"` footer.
+
+#### `esp_overlay_unload`
+
+```euphoria
+public procedure esp_overlay_unload()
+```
+
+Unload any currently loaded overlay and release its `shared_freeze()` handles.
+
+#### `esp_overlay_load`
+
+```euphoria
+public function esp_overlay_load(sequence exe_path = "")
+```
+
+Load the `"ESP1"` overlay table from `exe_path` (defaults to `command_line()[1]`).
+Files at or below the freeze threshold are stored in `shared_freeze()` for
+lock-free reads across all worker threads; larger files are read via `seek`.
+Returns `1` on success, `0` if absent or corrupt (check `esp_overlay_last_error()`).
+
+#### `esp_overlay_is_loaded`
+
+```euphoria
+public function esp_overlay_is_loaded()
+```
+
+Return `1` if an `"ESP1"` overlay is currently loaded.
+
+#### `esp_overlay_count`
+
+```euphoria
+public function esp_overlay_count()
+```
+
+Return the number of assets registered in the loaded overlay.
+
+#### `esp_overlay_list`
+
+```euphoria
+public function esp_overlay_list()
+```
+
+Return a list of all asset URL paths stored in the loaded overlay.
+
+#### `esp_overlay_get_meta`
+
+```euphoria
+public function esp_overlay_get_meta(sequence url_path)
+```
+
+Look up metadata for `url_path` in the loaded overlay.
+Returns a `map` with `"url_path"`, `"size"`, `"mime_type"`, `"etag"`, `"frozen"`,
+or `0` if not found.
+
+#### `esp_overlay_read`
+
+```euphoria
+public function esp_overlay_read(sequence url_path)
+```
+
+Retrieve an asset's metadata and raw bytes from the loaded overlay.
+Returns a `map` with `"url_path"`, `"size"`, `"mime_type"`, `"etag"`, `"frozen"`,
+and `"bytes"`, or `0` if not found or unreadable.

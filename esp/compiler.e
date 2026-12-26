@@ -1,15 +1,11 @@
---****
--- == ESP Template Compiler (`.esp` -> `.e` & `routes_gen.e`)
---
--- Preprocesses classic-ASP-style `.esp` dynamic pages into Euphoria `.e`
--- modules and generates `routes_gen.e` for `ESP_PROD_BUNDLE` builds.
+--**
+-- `.esp` to `.e` template preprocessor and `routes_gen.e` generator.
 --
 -- Supported tags:
--- * `<% code %>` — raw Euphoria code emitted directly
--- * `<%= expr %>` — escaped HTML output via `res_write_escaped(expr)`
--- * `<%== expr %>` — raw unescaped output via `res_write(expr)`
--- * `<%@ include "relative/path.esp" %>` — static include with cycle detection
---
+-- - `<% code %>` — raw Euphoria code emitted directly
+-- - `<%= expr %>` — escaped HTML output via `res_write_escaped(expr)`
+-- - `<%== expr %>` — raw unescaped output via `res_write(expr)`
+-- - `<%@ include "relative/path.esp" %>` — static include with cycle detection
 
 namespace esp_compiler
 
