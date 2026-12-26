@@ -1054,6 +1054,7 @@ function dispatch_dev_esp(sockets:socket sock, map:map req, sequence esp_path)
 	atom seq_id = shared_add(w_dev_seq_sv, 1)
 	sequence base_tmp = norm_slashes(w_cache_dir) & sprintf("/req_%d", seq_id)
 	sequence ctx_file = base_tmp & ".ctx"
+	sequence res_file = base_tmp & ".res"
 	sequence run_file = base_tmp & ".ex"
 	sequence out_file = base_tmp & ".out"
 	sequence err_file = base_tmp & ".err"
@@ -1126,25 +1127,31 @@ function dispatch_dev_esp(sockets:socket sock, map:map req, sequence esp_path)
 		"    esp_session_export_current(),\n" &
 		"    esp_app_export_all()\n" &
 		"}\n" &
+		"io:write_file(\"" & res_file & "\", serialize:serialize(pkt), io:BINARY_MODE)\n" &
 		"puts(1, \"" & DEV_RESULT_MARKER & "\" & to_hex(serialize:serialize(pkt)) & \"\\n\")\n"
 
 	io:write_file(run_file, runner, io:BINARY_MODE)
 
-	sequence cmd = quote_shell_arg(w_eui_path) & " -batch " & quote_shell_arg(run_file) &
+	sequence inner_cmd = quote_shell_arg(w_eui_path) & " -batch " & quote_shell_arg(run_file) &
 		" > " & quote_shell_arg(out_file) & " 2> " & quote_shell_arg(err_file)
+	sequence cmd = inner_cmd
 	ifdef WINDOWS then
-		cmd &= " < NUL"
+		-- system_exec() on Windows bypasses the shell; wrap with cmd /c so redirection works
+		cmd = "cmd /c \"" & inner_cmd & " < NUL\""
 	elsedef
 		cmd &= " < /dev/null"
 	end ifdef
 
 	integer rc = system_exec(cmd, 2)
+	object res_data = io:read_file(res_file, io:BINARY_MODE)
 	object out_data = io:read_file(out_file, io:BINARY_MODE)
 	object err_data = io:read_file(err_file, io:BINARY_MODE)
+	if atom(res_data) then res_data = "" end if
 	if atom(out_data) then out_data = "" end if
 	if atom(err_data) then err_data = "" end if
 
 	filesys:delete_file(ctx_file)
+	filesys:delete_file(res_file)
 	filesys:delete_file(run_file)
 	filesys:delete_file(out_file)
 	filesys:delete_file(err_file)
@@ -1152,28 +1159,34 @@ function dispatch_dev_esp(sockets:socket sock, map:map req, sequence esp_path)
 	esp_ctx_cleanup_uploads()
 
 	if rc = 0 then
-		integer mpos = match(DEV_RESULT_MARKER, out_data)
-		if mpos > 0 then
-			integer hex_start = mpos + length(DEV_RESULT_MARKER)
-			integer nl = find('\n', out_data, hex_start)
-			sequence hex_str = ""
-			if nl > 0 then
-				hex_str = out_data[hex_start .. nl - 1]
-			else
-				hex_str = out_data[hex_start .. $]
+		sequence pkt = {}
+		if length(res_data) > 0 then
+			sequence pkt_wrap = serialize:deserialize(res_data)
+			pkt = pkt_wrap[1]
+		else
+			integer mpos = match(DEV_RESULT_MARKER, out_data)
+			if mpos > 0 then
+				integer hex_start = mpos + length(DEV_RESULT_MARKER)
+				integer nl = find('\n', out_data, hex_start)
+				sequence hex_str = ""
+				if nl > 0 then
+					hex_str = out_data[hex_start .. nl - 1]
+				else
+					hex_str = out_data[hex_start .. $]
+				end if
+				hex_str = text:trim(hex_str)
+				sequence pkt_wrap = serialize:deserialize(hex_decode_bytes(hex_str))
+				pkt = pkt_wrap[1]
 			end if
-			hex_str = text:trim(hex_str)
-			sequence pkt_wrap = serialize:deserialize(hex_decode_bytes(hex_str))
-			sequence pkt = pkt_wrap[1]
-			if sequence(pkt) and length(pkt) >= 6 then
-				sequence sess = pkt[5]
-				esp_session_apply(sess[1], sess[3], sess[4])
-				esp_app_apply_all(pkt[6])
-				integer is_head = equal(map:get(req, "method", "GET"), "HEAD")
-				sequence raw_http = serialize_response(pkt[1], pkt[2], pkt[3], pkt[4], is_head)
-				send_all(sock, raw_http)
-				return 1
-			end if
+		end if
+		if sequence(pkt) and length(pkt) >= 6 then
+			sequence sess = pkt[5]
+			esp_session_apply(sess[1], sess[3], sess[4])
+			esp_app_apply_all(pkt[6])
+			integer is_head = equal(map:get(req, "method", "GET"), "HEAD")
+			sequence raw_http = serialize_response(pkt[1], pkt[2], pkt[3], pkt[4], is_head)
+			send_all(sock, raw_http)
+			return 1
 		end if
 	end if
 
