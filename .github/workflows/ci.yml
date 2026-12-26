@@ -1,0 +1,112 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+env:
+  # Update to v4.2.0-threaded.9 once released (includes BUG-014/015/016 fixes).
+  TEU_TAG: v4.2.0-threaded.8
+  TEU_LINUX_X64_ASSET: threaded-euphoria-4.2.0-linux-x64-239cd2b.tar.gz
+  TEU_WIN_X64_ASSET: threaded-euphoria-4.2.0-windows-x64-239cd2b.zip
+
+jobs:
+  linux-x64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install runtime/build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc libc6-dev curl
+
+      - name: Download Threaded Euphoria (Linux x64)
+        run: |
+          mkdir -p /tmp/teu
+          curl -fsSL "https://github.com/xfox26/threaded_euphoria/releases/download/${TEU_TAG}/${TEU_LINUX_X64_ASSET}" \
+            -o /tmp/teu.tar.gz
+          tar -xzf /tmp/teu.tar.gz -C /tmp/teu
+          EUI_PATH=$(find /tmp/teu -type f -name eui | head -n1)
+          TEU_BIN=$(dirname "$EUI_PATH")
+          echo "$TEU_BIN" >> "$GITHUB_PATH"
+          echo "TEU_BIN=$TEU_BIN" >> "$GITHUB_ENV"
+          "$EUI_PATH" -v
+
+      - name: Run test suite (eutest / eui)
+        run: |
+          eutest -verbose \
+            tests/test_http.ex \
+            tests/test_compiler.ex \
+            tests/test_overlay.ex \
+            tests/test_multipart.ex \
+            tests/test_server.ex \
+            tests/test_edge_cases.ex
+
+      - name: Build & run tests (euc release)
+        run: |
+          mkdir -p tmp/bin
+          for t in test_http test_compiler test_overlay test_multipart test_server test_edge_cases; do
+            echo "--- euc: tests/${t}.ex ---"
+            euc -o "tmp/bin/${t}" "tests/${t}.ex"
+            "./tmp/bin/${t}"
+          done
+
+      - name: Build & smoke-test single-executable demo (ESP_PROD_BUNDLE + ESP1 overlay)
+        run: |
+          mkdir -p tmp
+          eui tools/esp_build.ex demo -o tmp/demo_esp
+          MAGIC=$(tail -c 16 tmp/demo_esp | head -c 4)
+          test "$MAGIC" = "ESP1"
+
+          rm -rf /tmp/esp_isolated_test
+          mkdir -p /tmp/esp_isolated_test
+          cp tmp/demo_esp /tmp/esp_isolated_test/demo_esp
+          chmod +x /tmp/esp_isolated_test/demo_esp
+
+          (cd /tmp/esp_isolated_test && ./demo_esp --port 18991 --workers 4 > server.log 2>&1) &
+          SRV_PID=$!
+          trap 'kill $SRV_PID 2>/dev/null || true; wait $SRV_PID 2>/dev/null || true; rm -rf /tmp/esp_isolated_test' EXIT
+
+          for i in $(seq 1 40); do
+            curl -sS http://127.0.0.1:18991/css/style.css >/dev/null 2>&1 && break
+            sleep 0.1
+          done
+
+          test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:18991/)" = "200"
+          ETAG=$(curl -sS -D - -o /dev/null http://127.0.0.1:18991/css/style.css | grep -i '^ETag:' | head -n1 | cut -d' ' -f2- | tr -d '\r\n')
+          test -n "$ETAG"
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -H "If-None-Match: $ETAG" http://127.0.0.1:18991/css/style.css)" = "304"
+          test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:18991/crash)" = "500"
+          test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:18991/)" = "200"
+
+  windows-x64:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Threaded Euphoria (Windows x64)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\teu" | Out-Null
+          $zip = "$env:RUNNER_TEMP\teu.zip"
+          Invoke-WebRequest -Uri "https://github.com/xfox26/threaded_euphoria/releases/download/$env:TEU_TAG/$env:TEU_WIN_X64_ASSET" -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath "$env:RUNNER_TEMP\teu" -Force
+          $eui = Get-ChildItem -Path "$env:RUNNER_TEMP\teu" -Filter eui.exe -Recurse | Select-Object -First 1
+          $teuBin = $eui.Directory.FullName
+          Add-Content -Path $env:GITHUB_PATH -Value $teuBin
+          & $eui.FullName -v
+
+      - name: Syntax check & unit tests (Windows x64 eui.exe)
+        shell: pwsh
+        run: |
+          foreach ($t in @("tests/test_http.ex", "tests/test_compiler.ex", "tests/test_overlay.ex", "tests/test_multipart.ex")) {
+            Write-Host "--- eui.exe: $t ---"
+            eui.exe -batch -d UNITTEST $t
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
