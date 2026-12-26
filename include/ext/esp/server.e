@@ -1264,6 +1264,10 @@ function dispatch_dev_esp(sockets:socket sock, map:map req, sequence esp_path)
 			" > " & quote_shell_arg(out_file) & " 2> " & quote_shell_arg(err_file) & " < /dev/null"
 	end ifdef
 
+	ifdef WINDOWS then
+		-- Clear any stale ex.err so we can capture runtime errors from eui.exe without cmd /c
+		filesys:delete_file("ex.err")
+	end ifdef
 	integer rc = system_exec(cmd, 2)
 	object res_data = io:read_file(res_file, io:BINARY_MODE)
 	object out_data = io:read_file(out_file, io:BINARY_MODE)
@@ -1271,6 +1275,14 @@ function dispatch_dev_esp(sockets:socket sock, map:map req, sequence esp_path)
 	if atom(res_data) then res_data = "" end if
 	if atom(out_data) then out_data = "" end if
 	if atom(err_data) then err_data = "" end if
+	ifdef WINDOWS then
+		if rc != 0 and length(err_data) = 0 then
+			object ex_err = io:read_file("ex.err", io:BINARY_MODE)
+			if sequence(ex_err) and length(ex_err) > 0 then
+				err_data = ex_err
+			end if
+		end if
+	end ifdef
 
 	filesys:delete_file(ctx_file)
 	filesys:delete_file(res_file)
