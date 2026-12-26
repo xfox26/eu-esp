@@ -151,49 +151,50 @@ flowchart TD
 ---
 
 ## Bloco 5 — Servidor HTTP/1.1 Multi-thread & Modo `ESP_PROD` (`esp/server.e`)
-**Status:** `[ ]` Pendente  
+**Status:** `[x]` Concluído (`eutest` + `euc` 100% PASS)
 **Objetivo:** Núcleo do servidor HTTP/1.1 com pool de threads nativas, roteamento, middlewares, arquivos estáticos com `ETag`/`304`, isolamento de falhas e graceful shutdown.
 
 ### Tarefas
-- [ ] Constantes públicas: `ESP_DEV = 1`, `ESP_PROD = 2`
-- [ ] `esp_create(map:map config)` com defaults: `port=8080`, `host="127.0.0.1"`, `workers=0` (`thread_cpu_count()`), `mode=ESP_DEV`, `pages_dir`, `static_dir`, `max_body_bytes`, `max_upload_bytes` (10 MB), `upload_tmp_dir="./tmp/uploads"`
-- [ ] `esp_route(integer srv, sequence method, sequence path, integer handler_rid)`
-- [ ] `esp_static(integer srv, sequence url_prefix, sequence dir_path)`
-- [ ] `esp_use(integer srv, integer middleware_rid)`
-- [ ] `esp_start(integer srv)` e `esp_stop(integer srv)` (graceful shutdown)
-- [ ] Parser HTTP/1.1: request line, querystring, headers (case-insensitive), cookies, `Content-Length`, body `application/x-www-form-urlencoded`, raw body e delegação para `esp/multipart.e`
-- [ ] Arquivos estáticos:
+- [x] Constantes públicas: `ESP_DEV = 1`, `ESP_PROD = 2`
+- [x] `esp_create(map:map config)` com defaults: `port=8080`, `host="127.0.0.1"`, `workers=0` (`thread_cpu_count()`), `mode=ESP_DEV`, `pages_dir`, `static_dir`, `max_body_bytes`, `max_upload_bytes` (10 MB), `upload_tmp_dir="./tmp/uploads"`
+- [x] `esp_route(integer srv, sequence method, sequence path, integer handler_rid)` (suporta `"*"` e `:param`)
+- [x] `esp_static(integer srv, sequence url_prefix, sequence dir_path)`
+- [x] `esp_use(integer srv, integer middleware_rid)`
+- [x] `esp_start(integer srv)` e `esp_stop(integer srv)` (graceful shutdown)
+- [x] Parser HTTP/1.1: request line, querystring, headers (case-insensitive), cookies, `Content-Length`, body `application/x-www-form-urlencoded`, raw body e delegação para `esp/multipart.e`
+- [x] Arquivos estáticos:
   - Prioriza overlay `"ESP1"` se ativo (Bloco 3); caso contrário lê do `static_dir`
-  - Proteção contra path traversal (`..`)
+  - Proteção contra path traversal (`..`, `%2e%2e`, NUL, canonical path check)
   - Headers `Content-Type`, `ETag` e resposta `304 Not Modified` quando `If-None-Match` bate
-- [ ] `ESP_PROD`: accept loop na thread principal → canal bufferizado (`chan_create`) → pool de `workers` threads (`std/thread.e`)
-- [ ] Isolamento de falhas por requisição usando `std/try.e` (`try_call`/`try_proc` sob `THREAD_CRASH_ISOLATE`), devolvendo HTTP 500 sem derrubar o servidor ou os demais workers
-- [ ] Serialização HTTP/1.1 de resposta com `Status`, `Content-Length`, `Set-Cookie`, headers customizados e `Connection: close`
+- [x] `ESP_PROD`: accept loop na thread principal → canal bufferizado (`chan_create`) → pool de `workers` threads (`std/thread.e`)
+- [x] Isolamento de falhas por requisição usando `std/try.e` (`try_call` sob `THREAD_CRASH_ISOLATE`), devolvendo HTTP 500 sem derrubar o servidor ou os demais workers
+- [x] Serialização HTTP/1.1 de resposta com `Status`, `Content-Length`, `Set-Cookie`, headers customizados e `Connection: close`
 
-### Critério de Teste (`tests/test_server.ex` ou integração local)
-- [ ] GET simples, query string, POST form-urlencoded, POST multipart, headers customizados e cookies
-- [ ] Static file retorna MIME correto + `ETag`; segunda requisição com `If-None-Match` retorna `304`
-- [ ] Rota que chama `crash("boom")` retorna HTTP `500`, e a próxima requisição em `/` retorna HTTP `200`
-- [ ] Requisições concorrentes paralelas incrementam `app_inc` exatamente pelo número enviado
-- [ ] `esp_stop(srv)` encerra o loop e os workers de forma limpa
+### Critério de Teste (`tests/test_server.ex`)
+- [x] GET simples, query string, POST form-urlencoded, POST multipart, headers customizados e `:param` JSON
+- [x] Static file retorna MIME correto + `ETag`; segunda requisição com `If-None-Match` retorna `304`
+- [x] Rota que chama `crash("boom")` retorna HTTP `500` (descartando output parcial), e a próxima requisição retorna HTTP `200`
+- [x] Requisições concorrentes paralelas incrementam `app_inc` exatamente pelo número enviado
+- [x] `esp_stop(srv)` encerra o loop e os workers de forma limpa
+- [x] Execução limpa sob `eutest` (`eui`) e `euc` release
 
 ---
 
 ## Bloco 6 — Modo `ESP_DEV` com Hot-Reload
-**Status:** `[ ]` Pendente  
+**Status:** `[x]` Concluído (`eutest` + `euc` 100% PASS)
 **Objetivo:** Permitir editar páginas `.esp` e ver a mudança na próxima requisição sem reiniciar o servidor.
 
 ### Tarefas
-- [ ] Rastrear `mtime` do arquivo `.esp` e de todos os seus `<%@ include %>`
-- [ ] Transpilar sob demanda para `.esp_cache/` quando novo ou modificado
-- [ ] Gerar/invocar runner temporário via subprocesso isolado `eui`, passando metadados da requisição (incluindo `tmp_path` dos uploads) via pipe/arquivo de contexto
-- [ ] Capturar `status`, `headers`, `cookies` e `body` do subprocesso e devolver ao cliente HTTP
-- [ ] Reportar erro de sintaxe/runtime do `.esp` como HTTP `500` legível (sem derrubar o servidor principal)
+- [x] Rastrear `mtime`, tamanho e hash de conteúdo do arquivo `.esp` e de todos os seus `<%@ include %>`
+- [x] Transpilar sob demanda para `.esp_cache/` quando novo ou modificado
+- [x] Gerar/invocar runner temporário via subprocesso isolado `eui`, passando metadados da requisição (incluindo `tmp_path` dos uploads, sessão e snapshot `app_*`) via arquivo serializado
+- [x] Capturar `status`, `headers`, `cookies`, `body` e sync de sessão/app via `stdout` (`__ESP_DEV_RES__:`) e devolver ao cliente HTTP
+- [x] Reportar erro de sintaxe/runtime do `.esp` como HTTP `500` legível (sem derrubar o servidor principal)
 
-### Critério de Teste
-- [ ] Subir servidor em `ESP_DEV`, acessar `/`, editar `index.esp` com o servidor em execução e confirmar via `curl` que a resposta mudou sem reiniciar
-- [ ] Editar um partial incluído (`partials/header.esp`) e confirmar invalidação/recompilação automática
-- [ ] Introduzir erro proposital em um `.esp`, confirmar HTTP `500`, corrigir e confirmar volta ao HTTP `200`
+### Critério de Teste (`tests/test_server.ex`)
+- [x] Subir servidor em `ESP_DEV`, acessar `/`, editar `index.esp` com o servidor em execução e confirmar que a resposta mudou sem reiniciar
+- [x] Editar um partial incluído (`partials/header.esp`) e confirmar invalidação/recompilação automática
+- [x] Introduzir erro proposital em um `.esp`, confirmar HTTP `500`, corrigir e confirmar volta ao HTTP `200`
 
 ---
 

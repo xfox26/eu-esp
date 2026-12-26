@@ -47,6 +47,9 @@ tests/          # Unit and integration tests
 - Keep generated artifacts (`.esp_cache/`, `build_gen/`, `tmp/`, `uploads/`) out of Git.
 - Workaround: in `threaded_euphoria` `euc` release builds, `filesys:move_file(src, dest, 1)` (overwrite=1) segfaults inside `std/filesys.e:2435` (`temp_file(dest)` path); delete `dest` first and call `filesys:move_file(src, dest, 0)` with `copy_file`+`delete_file` fallback.
 - Known edge case to revisit in Bloco 10: `std/map.e` handles are integer indices into `eumem:ram_space` starting at 1, so `res_json(small_int)` can collide with a live map handle if `map:map(data)` is checked blindly.
+- Never pass binary payloads containing `\0` bytes through `sprintf("%s", ...)` (Euphoria truncates `%s` at NUL); concatenate with `&`.
+- Never return `std/map.e` handles across `thread_create()` / `try_call()` boundaries — always return plain Euphoria sequences.
+- In `ESP_DEV`, requests are handled inline on the accept thread to serialize dev subprocess snapshot sync and avoid a `threaded_euphoria` `eui`-only `signal 11` during worker-thread teardown after `dispatch_dev_esp()` (passes under `euc`).
 
 ## Git & Workflow Rules
 - Git identity: `Douglas Pereira <xfox26@gmail.com>`.

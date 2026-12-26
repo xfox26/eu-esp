@@ -543,6 +543,12 @@ public function esp_ctx_is_ended()
 end function
 
 --**
+-- Return the list of temporary upload paths already saved via `req_file_save()`.
+public function esp_ctx_get_saved_uploads()
+	return ctx_saved_uploads
+end function
+
+--**
 -- Return all temporary upload paths that have not been moved via `req_file_save()`.
 public function esp_ctx_get_uploads_to_cleanup()
 	sequence paths = {}
@@ -1018,3 +1024,59 @@ public function app_inc(object key, atom delta = 1)
 	mutex_unlock(g_app_init_mtx)
 	return shared_add(sv, delta)
 end function
+
+-- ============================================================================
+-- Dev-subprocess state synchronization helpers
+-- ============================================================================
+
+--**
+-- Export the active session snapshot (`{sid, dirty, destroyed, pairs}`).
+public function esp_session_export_current()
+	object pairs = {}
+	if length(ctx_session_id) > 0 and not ctx_session_destroyed then
+		object cur = smap_get(g_sessions, ctx_session_id, {})
+		if sequence(cur) then
+			pairs = cur
+		end if
+	end if
+	return {ctx_session_id, ctx_session_dirty, ctx_session_destroyed, pairs}
+end function
+
+--**
+-- Apply a session snapshot returned by an `ESP_DEV` subprocess.
+public procedure esp_session_apply(sequence sid, integer destroyed, sequence pairs)
+	if length(sid) = 0 then
+		return
+	end if
+	if destroyed then
+		smap_delete(g_sessions, sid)
+	else
+		smap_set(g_sessions, sid, pairs)
+	end if
+end procedure
+
+--**
+-- Export all application-wide keys and values as `{ {key, val}, ... }`.
+public function esp_app_export_all()
+	sequence out = {}
+	sequence ckeys = smap_keys(g_app_counters)
+	for i = 1 to length(ckeys) do
+		object sv = smap_get(g_app_counters, ckeys[i], 0)
+		if not equal(sv, 0) then
+			out = append(out, {ckeys[i], shared_get(sv)})
+		end if
+	end for
+	sequence skeys = smap_keys(g_app_store)
+	for i = 1 to length(skeys) do
+		out = append(out, {skeys[i], smap_get(g_app_store, skeys[i], 0)})
+	end for
+	return out
+end function
+
+--**
+-- Merge `{ {key, val}, ... }` into the application store (used by `ESP_DEV`).
+public procedure esp_app_apply_all(sequence pairs)
+	for i = 1 to length(pairs) do
+		app_set(pairs[i][1], pairs[i][2])
+	end for
+end procedure
