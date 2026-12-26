@@ -1,0 +1,27 @@
+# ESP generated/runtime directories
+.esp_cache/
+build_gen/
+tmp/
+uploads/
+demo/tmp/
+demo/uploads/
+
+# Build outputs
+build/
+*.o
+*.obj
+*.a
+*.so
+*.dll
+*.exe
+*.tar.gz
+*.zip
+
+# Euphoria crash / debug artifacts
+ex.err
+*.err
+
+# OS / WSL artifacts
+*:Zone.Identifier
+.DS_Store
+Thumbs.db
