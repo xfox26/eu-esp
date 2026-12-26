@@ -1132,14 +1132,13 @@ function dispatch_dev_esp(sockets:socket sock, map:map req, sequence esp_path)
 
 	io:write_file(run_file, runner, io:BINARY_MODE)
 
-	sequence inner_cmd = quote_shell_arg(w_eui_path) & " -batch " & quote_shell_arg(run_file) &
-		" > " & quote_shell_arg(out_file) & " 2> " & quote_shell_arg(err_file)
-	sequence cmd = inner_cmd
+	sequence cmd = ""
 	ifdef WINDOWS then
-		-- system_exec() on Windows bypasses the shell; wrap with cmd /c so redirection works
-		cmd = "cmd /c \"" & inner_cmd & " < NUL\""
+		-- Call eui.exe directly without cmd.exe quoting issues; runner writes res_file directly.
+		cmd = quote_shell_arg(w_eui_path) & " -batch " & quote_shell_arg(run_file)
 	elsedef
-		cmd &= " < /dev/null"
+		cmd = quote_shell_arg(w_eui_path) & " -batch " & quote_shell_arg(run_file) &
+			" > " & quote_shell_arg(out_file) & " 2> " & quote_shell_arg(err_file) & " < /dev/null"
 	end ifdef
 
 	integer rc = system_exec(cmd, 2)
