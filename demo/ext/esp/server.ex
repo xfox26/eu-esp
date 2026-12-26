@@ -13,6 +13,11 @@ procedure demo_crash_route()
 	crash("Intentional crash test on /crash")
 end procedure
 
+-- Helper used only by this demo so `eui server.ex` works from any working directory
+-- (inside demo/ext/esp/, from another folder, or from the repository root).
+-- In your own project you do NOT need this function — just set:
+--   map:put(cfg, "pages_dir", "pages")
+--   map:put(cfg, "static_dir", "public")
 function find_demo_dir()
 	if filesys:file_exists("pages") then
 		return ""
