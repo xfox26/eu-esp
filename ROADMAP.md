@@ -124,7 +124,7 @@ flowchart TD
 
 - [x] `demo/ext/esp/server.ex` (`ESP_DEV`, `ESP_PROD`, and `ESP_PROD_BUNDLE`)
 - [x] `demo/ext/esp/pages/partials/header.esp` & `footer.esp`
-- [x] `demo/ext/esp/pages/index.esp` (XSS-escaped `?nome=`, atomic `app_inc`, session)
+- [x] `demo/ext/esp/pages/index.esp` (XSS-escaped `?name=`, atomic `app_inc`, session)
 - [x] `demo/ext/esp/pages/upload.esp` (multipart upload to `./uploads/` via `esp_safe_filename`)
 - [x] `demo/ext/esp/pages/crash_test.esp` (`/crash` → HTTP `500` isolation test)
 - [x] `demo/ext/esp/public/css/style.css`

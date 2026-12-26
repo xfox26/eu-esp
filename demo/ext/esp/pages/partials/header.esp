@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,9 +11,9 @@
 	<div class="container">
 		<a class="brand" href="/">ESP Demo</a>
 		<nav>
-			<a href="/">Início</a>
+			<a href="/">Home</a>
 			<a href="/upload">Upload</a>
-			<a href="/crash">Teste Crash</a>
+			<a href="/crash">Crash Test</a>
 		</nav>
 	</div>
 </header>

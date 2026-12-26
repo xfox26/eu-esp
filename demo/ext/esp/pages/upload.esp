@@ -1,7 +1,7 @@
 <%@ include "partials/header.esp" %>
 <section class="card">
-	<h1>Upload de Arquivo</h1>
-	<p class="subtitle">Envio seguro via <code>multipart/form-data</code> com sanitização de nome e limite de 10 MB.</p>
+	<h1>File Upload</h1>
+	<p class="subtitle">Safe upload via <code>multipart/form-data</code> with filename sanitization and a 10 MB limit.</p>
 
 	<% if equal(req_method(), "POST") then %>
 		<% if req_has_file("file") then %>
@@ -13,24 +13,24 @@
 				atom fsize = map:get(fi, "size", 0)
 			%>
 			<% if length(safe_name) = 0 then %>
-				<div class="alert alert-error">Nome de arquivo inválido.</div>
+				<div class="alert alert-error">Invalid filename.</div>
 			<% elsif req_file_save(fi, "./uploads/" & safe_name) then %>
 				<div class="alert alert-ok">
-					Arquivo salvo com sucesso: <strong><%= safe_name %></strong>
+					File saved successfully: <strong><%= safe_name %></strong>
 					(<%= fsize %> bytes, <code><%= ctype %></code>)
 				</div>
 			<% else %>
-				<div class="alert alert-error">Falha ao salvar o arquivo enviado.</div>
+				<div class="alert alert-error">Failed to save the uploaded file.</div>
 			<% end if %>
 		<% else %>
-			<div class="alert alert-error">Nenhum arquivo foi enviado no campo <code>file</code>.</div>
+			<div class="alert alert-error">No file was uploaded in the <code>file</code> field.</div>
 		<% end if %>
 	<% end if %>
 
 	<form class="upload-form" method="post" action="/upload" enctype="multipart/form-data">
-		<label for="file">Selecione um arquivo:</label>
+		<label for="file">Select a file:</label>
 		<input type="file" id="file" name="file" required>
-		<button class="btn" type="submit">Enviar</button>
+		<button class="btn" type="submit">Upload</button>
 	</form>
 </section>
 <%@ include "partials/footer.esp" %>

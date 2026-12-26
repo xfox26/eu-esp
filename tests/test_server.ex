@@ -145,7 +145,7 @@ end procedure
 
 procedure h_hello()
 	res_write("Hello ")
-	res_write_escaped(req_query("nome", "World"))
+	res_write_escaped(req_query("name", "World"))
 end procedure
 
 procedure h_user()
@@ -212,7 +212,7 @@ test_equal("ESP_PROD server is running", 1, esp_server_is_running(psrv))
 
 -- 1. GET with XSS query + middleware header
 sequence r1 = http_request(PROD_PORT,
-	"GET /hello?nome=%3Cscript%3E HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+	"GET /hello?name=%3Cscript%3E HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
 test_equal("PROD GET /hello status", 200, r1[1])
 test_equal("PROD GET /hello escaped body", "Hello &lt;script&gt;", r1[3])
 test_equal("PROD middleware header present", "esp-v1", map:get(r1[2], "x-mw", ""))
@@ -273,7 +273,7 @@ sequence r7 = http_request(PROD_PORT,
 test_equal("PROD /crash returns 500", 500, r7[1])
 test_true("PROD /crash discards partial output", match("partial-output-should-be-discarded", r7[3]) = 0)
 sequence r7b = http_request(PROD_PORT,
-	"GET /hello?nome=alive HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+	"GET /hello?name=alive HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
 test_equal("PROD alive after crash", 200, r7b[1])
 test_equal("PROD alive body", "Hello alive", r7b[3])
 
@@ -322,7 +322,7 @@ end if
 
 io:write_file(base & "/pages/partials/header.esp", "<header>HDR-V1</header>", io:BINARY_MODE)
 io:write_file(base & "/pages/index.esp",
-	"<%@ include \"partials/header.esp\" %>|V1|<%= req_query(\"nome\", \"dev\") %>",
+	"<%@ include \"partials/header.esp\" %>|V1|<%= req_query(\"name\", \"dev\") %>",
 	io:BINARY_MODE)
 
 map:map dcfg = map:new()
@@ -341,23 +341,23 @@ atom dtid = thread_create(routine_id("run_srv"), {dsrv}, 1)
 wait_server_ready(dsrv)
 
 sequence d1 = http_request(DEV_PORT,
-	"GET /?nome=%3Cscript%3E HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+	"GET /?name=%3Cscript%3E HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
 test_equal("DEV initial GET / status", 200, d1[1])
 test_equal("DEV initial GET / escaped body", "<header>HDR-V1</header>|V1|&lt;script&gt;", d1[3])
 
 -- Live edit index.esp WITHOUT restarting server
 io:write_file(base & "/pages/index.esp",
-	"<%@ include \"partials/header.esp\" %>|V2|<%= req_query(\"nome\", \"dev\") %>",
+	"<%@ include \"partials/header.esp\" %>|V2|<%= req_query(\"name\", \"dev\") %>",
 	io:BINARY_MODE)
 sequence d2 = http_request(DEV_PORT,
-	"GET /?nome=hot HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+	"GET /?name=hot HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
 test_equal("DEV hot-reload page status", 200, d2[1])
 test_equal("DEV hot-reload page body", "<header>HDR-V1</header>|V2|hot", d2[3])
 
 -- Live edit included partial WITHOUT restarting server
 io:write_file(base & "/pages/partials/header.esp", "<header>HDR-V2</header>", io:BINARY_MODE)
 sequence d3 = http_request(DEV_PORT,
-	"GET /?nome=inc HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+	"GET /?name=inc HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
 test_equal("DEV hot-reload partial status", 200, d3[1])
 test_equal("DEV hot-reload partial body", "<header>HDR-V2</header>|V2|inc", d3[3])
 
