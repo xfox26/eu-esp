@@ -1435,14 +1435,11 @@ public procedure esp_start(integer srv)
 	w_stop_sv = s[S_STOP_SV]
 
 	integer num_workers = s[S_WORKERS]
-	sequence worker_tids = {}
-	if w_srv_mode = ESP_PROD then
-		w_job_chan = chan_create(num_workers * 16 + 32)
-		worker_tids = repeat(0, num_workers)
-		for i = 1 to num_workers do
-			worker_tids[i] = thread_create(routine_id("worker_loop"), {}, 1)
-		end for
-	end if
+	w_job_chan = chan_create(num_workers * 16 + 32)
+	sequence worker_tids = repeat(0, num_workers)
+	for i = 1 to num_workers do
+		worker_tids[i] = thread_create(routine_id("worker_loop"), {}, 1)
+	end for
 
 	g_servers[srv][S_LISTEN_SOCK] = listen_sock
 	shared_set(s[S_BOUND_PORT_SV], s[S_PORT])
@@ -1454,15 +1451,9 @@ public procedure esp_start(integer srv)
 		if length(sel) > 0 and sel[1][sockets:SELECT_IS_READABLE] then
 			object accepted = sockets:accept(listen_sock)
 			if sequence(accepted) and length(accepted) >= 2 then
-				if w_srv_mode = ESP_DEV then
-					-- Handle inline in ESP_DEV to avoid worker-thread teardown race in eui
-					-- and serialize dev subprocess app/session snapshot sync cleanly.
-					handle_client_connection(accepted[1], accepted[2])
-				else
-					integer sr = chan_send(w_job_chan, {accepted[1], accepted[2]})
-					if sr != CHAN_OK then
-						sockets:close(accepted[1])
-					end if
+				integer sr = chan_send(w_job_chan, {accepted[1], accepted[2]})
+				if sr != CHAN_OK then
+					sockets:close(accepted[1])
 				end if
 			end if
 		end if
@@ -1472,12 +1463,10 @@ public procedure esp_start(integer srv)
 	sockets:close(listen_sock)
 	g_servers[srv][S_LISTEN_SOCK] = 0
 
-	if w_srv_mode = ESP_PROD then
-		chan_close(w_job_chan)
-		for i = 1 to num_workers do
-			thread_join(worker_tids[i])
-		end for
-		chan_destroy(w_job_chan)
-		w_job_chan = 0
-	end if
+	chan_close(w_job_chan)
+	for i = 1 to num_workers do
+		thread_join(worker_tids[i])
+	end for
+	chan_destroy(w_job_chan)
+	w_job_chan = 0
 end procedure

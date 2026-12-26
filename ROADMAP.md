@@ -199,37 +199,37 @@ flowchart TD
 ---
 
 ## Bloco 7 — CLI de Empacotamento Único (`tools/esp_build.ex`)
-**Status:** `[ ]` Pendente  
+**Status:** `[x]` Concluído
 **Objetivo:** Gerar um executável único portátil (`ESP_PROD_BUNDLE`) contendo servidor + páginas `.esp` compiladas + estáticos no overlay `"ESP1"`.
 
 ### Tarefas
-- [ ] Parser de argumentos CLI (diretório do app, `server.ex`, `pages_dir`, `public_dir`, caminho de saída)
-- [ ] Passo 1: chamar `esp_build_project(pages_dir, "build_gen")` gerando `.e` + `build_gen/routes_gen.e`
-- [ ] Passo 2: invocar `euc -D ESP_PROD_BUNDLE -o <saida> <server.ex>`
-- [ ] Passo 3: anexar overlay `"ESP1"` de `public/` ao final do binário `<saida>`
-- [ ] Falhar com código de saída != 0 e mensagem clara se qualquer etapa falhar
+- [x] Parser de argumentos CLI (diretório do app, `server.ex`, `pages_dir`, `public_dir`, caminho de saída)
+- [x] Passo 1: chamar `esp_build_project(pages_dir, "build_gen")` gerando `.e` + `build_gen/routes_gen.e`
+- [x] Passo 2: invocar `euc -D ESP_PROD_BUNDLE -o <saida> <server.ex>`
+- [x] Passo 3: anexar overlay `"ESP1"` de `public/` ao final do binário `<saida>`
+- [x] Falhar com código de saída != 0 e mensagem clara se qualquer etapa falhar
 
 ### Critério de Teste
-- [ ] Executar `tools/esp_build.ex` em um app mínimo/demo
-- [ ] Verificar que o binário gerado termina com o magic `"ESP1"` nos últimos 16 bytes
-- [ ] Verificar execução limpa de `euc` sem warnings bloqueantes
+- [x] Executar `tools/esp_build.ex` no `demo/` (`tmp/demo_esp`, 952.934 bytes, 1 asset)
+- [x] Verificar que o binário gerado termina com o magic `"ESP1"` nos últimos 16 bytes
+- [x] Verificar execução limpa de `euc` sem warnings bloqueantes
 
 ---
 
 ## Bloco 8 — Aplicação Demonstrativa (`demo/`)
-**Status:** `[ ]` Pendente  
+**Status:** `[x]` Concluído
 **Objetivo:** App completo exercitando todos os recursos em `ESP_DEV` e `ESP_PROD_BUNDLE`.
 
 ### Tarefas
-- [ ] `demo/server.ex` (compatível com `ESP_DEV`, `ESP_PROD` e `ESP_PROD_BUNDLE` via `ifdef ESP_PROD_BUNDLE`)
-- [ ] `demo/pages/partials/header.esp` e `demo/pages/partials/footer.esp`
-- [ ] `demo/pages/index.esp` (querystring `?nome=<script>` escapado, contador atômico `app_inc`, sessão, links)
-- [ ] `demo/pages/upload.esp` (formulário + handler `multipart/form-data` salvando em `./uploads/` com `esp_safe_filename`)
-- [ ] `demo/pages/crash_test.esp` (rota `/crash` chamando `crash()` para provar isolamento)
-- [ ] `demo/public/css/style.css`
+- [x] `demo/server.ex` (compatível com `ESP_DEV`, `ESP_PROD` e `ESP_PROD_BUNDLE` via `ifdef ESP_PROD_BUNDLE`)
+- [x] `demo/pages/partials/header.esp` e `demo/pages/partials/footer.esp`
+- [x] `demo/pages/index.esp` (querystring `?nome=<script>` escapado, contador atômico `app_inc`, sessão, links)
+- [x] `demo/pages/upload.esp` (formulário + handler `multipart/form-data` salvando em `./uploads/` com `esp_safe_filename`)
+- [x] `demo/pages/crash_test.esp` (rota `/crash` chamando `crash()` para provar isolamento)
+- [x] `demo/public/css/style.css`
 
 ### Critério de Teste
-- [ ] `demo/server.ex` sobe em `ESP_DEV` sem erros e responde em todas as rotas
+- [x] `demo/server.ex` sobe em `ESP_DEV` sem erros e responde em todas as rotas (`/`, `/?nome=<script>`, `/upload`, `/css/style.css`, `/crash` → `500` → `/` → `200`)
 
 ---
 

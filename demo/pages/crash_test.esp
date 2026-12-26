@@ -1,0 +1,6 @@
+<%@ include "partials/header.esp" %>
+<%
+	res_write("partial-output-before-crash")
+	crash("Intentional crash test from crash_test.esp")
+%>
+<%@ include "partials/footer.esp" %>

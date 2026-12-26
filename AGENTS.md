@@ -18,11 +18,7 @@ Reference `/home/doug/eu-ecosystem/` for applicable standards (ignoring the 2-la
 - `DOCS_TEMPLATE.md` — `--**` Markdown docstring style if generating API docs with `gen_ext_docs.py`.
 
 ## Local Toolchain (Important)
-- `/home/doug/.local/bin/eui` is the **bootstrap Euphoria v4.1.0** interpreter — do **not** use it for ESP!
-- Use the **`threaded_euphoria`** binaries built in `/home/doug/threadEU/source/build-linux-x64/`:
-  - `eui`: `/home/doug/threadEU/source/build-linux-x64/eui` (`v4.2.0-threaded.7`)
-  - `euc`: `/home/doug/threadEU/source/build-linux-x64/euc`
-  - `eutest`: `/home/doug/threadEU/source/build-linux-x64/eutest`
+- Use the **`threaded_euphoria`** binaries (`v4.2.0-threaded.8`, `6fb90b1`), installed both on `PATH` (`eui`, `euc`, `eutest`) and under `/home/doug/threadEU/source/build-linux-x64/`.
 - Cross-platform builds exist under `/home/doug/threadEU/source/build-<platform>/`.
 - Under WSL2 interop, always pass `-batch </dev/null` when running Windows `.exe` binaries and use relative paths.
 
@@ -45,11 +41,10 @@ tests/          # Unit and integration tests
 - Error isolation: `std/try.e` (`try_call` / `try_proc`) executes a routine inside an isolated OS worker thread under `THREAD_CRASH_ISOLATE`. In `euc` release builds, hardware traps (like unchecked div-by-zero) are omitted unless triggered via `crash()` or `euc -debug`.
 - Ensure Linux and Windows compatibility (path separators, sockets, newline handling).
 - Keep generated artifacts (`.esp_cache/`, `build_gen/`, `tmp/`, `uploads/`) out of Git.
-- Workaround: in `threaded_euphoria` `euc` release builds, `filesys:move_file(src, dest, 1)` (overwrite=1) segfaults inside `std/filesys.e:2435` (`temp_file(dest)` path); delete `dest` first and call `filesys:move_file(src, dest, 0)` with `copy_file`+`delete_file` fallback.
 - Known edge case to revisit in Bloco 10: `std/map.e` handles are integer indices into `eumem:ram_space` starting at 1, so `res_json(small_int)` can collide with a live map handle if `map:map(data)` is checked blindly.
 - Never pass binary payloads containing `\0` bytes through `sprintf("%s", ...)` (Euphoria truncates `%s` at NUL); concatenate with `&`.
 - Never return `std/map.e` handles across `thread_create()` / `try_call()` boundaries — always return plain Euphoria sequences.
-- In `ESP_DEV`, requests are handled inline on the accept thread to serialize dev subprocess snapshot sync and avoid a `threaded_euphoria` `eui`-only `signal 11` during worker-thread teardown after `dispatch_dev_esp()` (passes under `euc`).
+- Both `[BUG-014]` (`filesys:move_file(src, dest, 1)` under `euc`) and `[BUG-015]` (`ESP_DEV` worker-thread teardown `signal 11` under `eui`) are fixed in `v4.2.0-threaded.8` (`6fb90b1`); workarounds have been reverted.
 
 ## Git & Workflow Rules
 - Git identity: `Douglas Pereira <xfox26@gmail.com>`.

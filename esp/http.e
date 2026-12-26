@@ -743,11 +743,7 @@ public function req_file_save(object file_info, sequence dest_path)
 		filesys:create_directory(parent, 448, 1)
 	end if
 
-	if filesys:file_exists(dest_path) then
-		filesys:delete_file(dest_path)
-	end if
-
-	integer ok = filesys:move_file(tp, dest_path, 0)
+	integer ok = filesys:move_file(tp, dest_path, 1)
 	if not ok then
 		-- Cross-device fallback (e.g. /tmp -> workspace filesystem)
 		if filesys:copy_file(tp, dest_path, 1) then

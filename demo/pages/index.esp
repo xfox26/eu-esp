@@ -1,0 +1,33 @@
+<%@ include "partials/header.esp" %>
+<%
+	sequence nome = req_query("nome", "Visitante")
+	atom visitas = app_inc("visits", 1)
+	atom sess_visitas = session_get("user_visits", 0) + 1
+	session_set("user_visits", sess_visitas)
+%>
+<section class="card">
+	<h1>Olá, <%= nome %>!</h1>
+	<p class="subtitle">Página dinâmica renderizada com <code>.esp</code> (escape HTML automático contra XSS).</p>
+
+	<div class="stats">
+		<div class="stat">
+			<span class="stat-label">Visitas globais (<code>app_inc</code>)</span>
+			<span class="stat-value" id="global-visits"><%= visitas %></span>
+		</div>
+		<div class="stat">
+			<span class="stat-label">Visitas na sessão</span>
+			<span class="stat-value"><%= sess_visitas %></span>
+		</div>
+		<div class="stat">
+			<span class="stat-label">Método / IP</span>
+			<span class="stat-value"><%= req_method() %> / <%= req_ip() %></span>
+		</div>
+	</div>
+
+	<div class="actions">
+		<a class="btn" href="/?nome=%3Cscript%3Ealert(1)%3C%2Fscript%3E">Testar escape XSS</a>
+		<a class="btn btn-secondary" href="/upload">Ir para Upload</a>
+		<a class="btn btn-danger" href="/crash">Simular Crash (HTTP 500)</a>
+	</div>
+</section>
+<%@ include "partials/footer.esp" %>
