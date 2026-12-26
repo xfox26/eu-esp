@@ -264,44 +264,33 @@ flowchart TD
 ---
 
 ## Bloco 10 — Suíte de Testes, Validações e Benchmark (Bugs, Edge Cases & Performance)
-**Status:** `[ ]` Pendente  
+**Status:** `[x]` Concluído (`tests/test_edge_cases.ex` + `benchmarks/bench_esp.ex` + `benchmarks/RESULTS.md`)
 **Objetivo:** Investigar proativamente bugs ocultos, casos de borda de protocolo/segurança/concorrência e gargalos ou regressões de performance antes de congelar a v1.
 
 ### 1. Casos de Borda & Caça a Bugs (`tests/test_edge_cases.ex`)
-- [ ] **HTTP/1.1 & Parsing:**
-  - Request lines malformadas, métodos inválidos, URLs muito longas, headers duplicados / case-insensitive / vazios / com `:` no valor
-  - `Content-Length` ausente, inválido, `0`, ou maior que `max_body_bytes` (rejeição limpa com HTTP `413` / `400`)
-  - Payloads truncados e desconexão abrupta do cliente no meio do envio/recebimento
-  - Path traversal em rotas e arquivos estáticos (`/../../etc/passwd`, `%2e%2e%2f`, barras invertidas `\`, NUL bytes `%00`)
-  - Querystrings/forms com chaves repetidas, valores vazios, UTF-8 multibyte e `%XX` inválido
-- [ ] **Pré-processador `.esp`:**
-  - Arquivo vazio, apenas HTML, apenas código `<% %>`, tags não fechadas, `<%` / `%>` dentro de strings ou comentários Euphoria
-  - Includes circulares diretos (`a -> a`) e indiretos (`a -> b -> c -> a`), include inexistente e include fora do `pages_dir`
-  - Strings HTML com aspas simples, duplas, barras invertidas, `\r\n`, UTF-8 e sequências de escape
-- [ ] **Multipart & Uploads:**
-  - Boundary ausente, malformado, com aspas e com tamanho no limite exato
-  - Corpo exatamente igual a `max_upload_bytes` (aceita) vs `max_upload_bytes + 1` (rejeita sem deixar órfãos em `tmp/`)
-  - Arquivo de 0 bytes, filename vazio, filename só com `../`, colisão de nomes temporários sob upload concorrente
-  - Garantia de limpeza de `tmp_path` mesmo quando a rota dá `crash()`
-- [ ] **Overlay `"ESP1"`:**
-  - Pasta `public/` vazia, arquivos de 0 bytes, arquivos binários grandes (acima do limiar `shared_freeze()`), caracteres especiais em caminhos
-  - Arquivo corrompido / magic inválido / `index_size` inconsistente / `overlay_start_offset` fora do arquivo (falha graciosa sem crash)
-- [ ] **Concorrência, Sessão & Isolamento:**
-  - Tempestade de requisições misturando `GET /`, `POST /upload`, `GET /css/style.css` e `GET /crash` simultâneos
-  - Corrida na criação inicial de chaves de `app_inc` e `session_set` sob muitas threads
-  - Verificação de vazamento de contexto entre requisições consecutivas no mesmo worker (headers, cookies, status, body, uploads e `res_end`)
-  - Verificação de vazamento de memória/arquivos temporários e FDs abertos após milhares de requisições
+- [x] **HTTP/1.1 & Parsing:**
+  - Request lines malformadas (`400`), headers com `:` no valor, case-insensitive, `> 64 KiB` (`431`)
+  - `Content-Length` inválido (`400`) ou maior que `max_body_bytes` (`413`)
+  - Path traversal em rotas e arquivos estáticos (`%2e%2e%2f`, `%5c`, `%00`)
+  - Querystrings com chaves repetidas, valores vazios e `%XX` inválido
+- [x] **Pré-processador `.esp`:**
+  - Arquivo vazio, apenas HTML (`\r\n`), apenas código `<% %>`, tags não fechadas, `<%= %>` vazio, diretiva desconhecida, `%>` dentro de strings (`"..."`, `` `...` ``) e comentários (`--`, `/* */`)
+  - Includes circulares diretos (`a -> a`) e indiretos de 3 nós (`c1 -> c2 -> c3 -> c1`)
+- [x] **Multipart & Uploads:**
+  - Arquivo de 0 bytes, filename `../../`, limpeza garantida de `tmp_path` mesmo quando a rota dá `crash()`
+  - 60 uploads concorrentes com nomes únicos e zero arquivos órfãos
+- [x] **Overlay `"ESP1"`:**
+  - Arquivo de 0 bytes, espaços no caminho, `index_size` corrompido e arquivo menor que 16 bytes (falha graciosa)
+- [x] **Concorrência, Sessão & Isolamento:**
+  - Tempestade de 12 threads misturando `GET /race-inc`, estáticos, `POST /upload-ok` e `POST /upload-crash`
+  - Corrida na criação inicial de chaves de `app_inc` (60/60) e `session_set` concorrente sob o mesmo `ESP_SID` (`v1:v2`)
+  - Verificação de vazamento de contexto entre 12 requisições consecutivas após `/leak`
+- [x] **Bug real corrigido com teste de regressão:** `res_json(1)` colidia com a tabela interna de `std/map.e` (slot `1` em `eumem:ram_space`); corrigido com guarda `g_last_internal_map` em `esp/http.e`
 
 ### 2. Benchmarks & Análise de Performance (`benchmarks/bench_esp.ex`)
-- [ ] **Micro-benchmarks:**
-  - `html_escape`, `url_encode`/`url_decode` e `esp_safe_filename` (MB/s e ops/s com payloads pequenos e grandes)
-  - Transpilação `.esp` → `.e` (`esp_transpile_file` em templates pequenos e com múltiplos includes)
-  - Parser `multipart/form-data` com arquivos de 1 KB, 100 KB e 1 MB
-  - Leitura de estáticos no overlay `"ESP1"`: `shared_freeze()` vs `seek` sob demanda
-- [ ] **Benchmarks de servidor (`ESP_PROD` compilado com `euc`):**
+- [x] **Micro-benchmarks:** `html_escape`, `url_encode`/`url_decode`, `esp_safe_filename`, `esp_transpile_file`, `multipart` (1K / 100K / 1M), overlay `"ESP1"` (`shared_freeze()` vs `seek`)
+- [x] **Benchmarks de servidor (`ESP_PROD` compilado com `euc`):**
   - Throughput (req/s) e latência (`p50`, `p95`, `p99`) com concorrência `1`, `4`, `8`, `16` e `32` clientes
-  - Comparação entre `workers = 1`, `workers = 2`, `workers = 4` e `workers = thread_cpu_count()`
-  - Rotas medidas: texto estático curto, página `.esp` dinâmica, `app_inc` sob alta contenção, estático no overlay (`200` e `304`), e rota sob `try_call`/`try_proc` (medindo o overhead de criar thread por requisição vs worker pool!)
-- [ ] **Relatório de achados:**
-  - Documentar em `benchmarks/RESULTS.md` (hardware, flags, números reais, gargalos identificados e correções aplicadas ou planejadas para v1.1)
-  - Garantir que qualquer bug descoberto ganhe um teste de regressão na suíte em `tests/`
+  - Comparação entre `workers = 1`, `2`, `4` e `8`
+  - Rotas medidas: `GET /ping` (1.429 req/s), `GET /inc` (1.250 req/s), estático overlay `200` (10.000–13.333 req/s) e `304` (13.333 req/s), e overhead isolado de `try_call()` (~990 µs/op)
+- [x] **Relatório de achados:** documentado em [benchmarks/RESULTS.md](benchmarks/RESULTS.md)

@@ -46,6 +46,8 @@ Copy only `demo/esp_app` (no `pages/` or `public/` needed) to any directory and 
 
 ## Documentation
 
+- [Architecture, Philosophy & Lifecycle Guide](./ARCHITECTURE.md) — Didactic walkthrough (PT-BR) of how ESP works, threading, `ESP_DEV` vs `ESP_PROD` vs `ESP_PROD_BUNDLE`, and the `"ESP1"` overlay.
 - [API Reference](./API.md) — Generated from `--**` docstrings across `esp/*.e` (77 routines, 4 constants).
+- [Benchmarks & Edge-Case Report](../benchmarks/RESULTS.md) — Real `euc` measurements, bug findings, and v1.1 performance notes.
 - [Demo](../demo/server.ex) — Complete runnable app exercising `ESP_DEV`, `ESP_PROD`, `ESP_PROD_BUNDLE`, uploads, sessions, atomic counters, and crash isolation.
 - [Roadmap](../ROADMAP.md) — Implementation blocks and validation tracking.

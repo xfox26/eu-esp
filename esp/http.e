@@ -57,6 +57,9 @@ sequence ctx_saved_uploads = {}        -- tmp_path strings already moved/saved
 
 integer ctx_res_status = 200
 map:map ctx_res_headers = map:new()    -- lowercase key -> {orig_name, value}
+-- Track highest map handle allocated internally (including std/map.e internal tables)
+-- so res_json(small_int) never dumps internal lookup maps or ctx_* maps.
+integer g_last_internal_map = ctx_res_headers
 sequence ctx_res_cookies = {}          -- sequence of Set-Cookie header values
 sequence ctx_res_body = ""
 integer ctx_res_ended = 0
@@ -889,7 +892,7 @@ public procedure res_json(object data, integer code = 200)
 		end if
 	elsif sequence(data) then
 		ctx_res_body = json_encode_value(data)
-	elsif map:map(data) then
+	elsif map:map(data) and data > g_last_internal_map then
 		ctx_res_body = json_encode_map(data)
 	else
 		ctx_res_body = convert:to_string(data)

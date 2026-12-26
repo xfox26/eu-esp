@@ -35,8 +35,10 @@ eutest -verbose tests/test_http.ex tests/test_compiler.ex tests/test_overlay.ex 
 ## Documentation
 
 - [Documentation Overview](docs/README.md)
+- [Architecture, Philosophy & Lifecycle (PT-BR)](docs/ARCHITECTURE.md)
 - [API Reference](docs/API.md) — all 77 public routines and 4 constants in `esp/*.e`
-- [Roadmap](ROADMAP.md) — implementation status and Bloco 10 (edge cases & benchmarks)
+- [Benchmarks & Edge-Case Report](benchmarks/RESULTS.md)
+- [Roadmap](ROADMAP.md) — all v1 blocks completed (0–10)
 - [Specification](prompt_inicial.md) & [Conventions](AGENTS.md)
 
 ## License
