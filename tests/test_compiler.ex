@@ -4,12 +4,12 @@ include std/filesys.e
 
 include esp/compiler.e
 
-sequence base = "tmp/test_compiler"
-if not filesys:file_exists(base & "/pages/partials") then
-	filesys:create_directory(base & "/pages/partials", 448, 1)
+sequence base = filesys:join_path({"tmp", "test_compiler"})
+if not filesys:file_exists(filesys:join_path({base, "pages", "partials"})) then
+	filesys:create_directory(filesys:join_path({base, "pages", "partials"}), 448, 1)
 end if
-if not filesys:file_exists(base & "/out") then
-	filesys:create_directory(base & "/out", 448, 1)
+if not filesys:file_exists(filesys:join_path({base, "out"})) then
+	filesys:create_directory(filesys:join_path({base, "out"}), 448, 1)
 end if
 
 -- Write fixtures

@@ -5,12 +5,12 @@ include std/map.e
 
 include esp/overlay.e
 
-sequence base = "tmp/test_overlay"
-if not filesys:file_exists(base & "/public/css") then
-	filesys:create_directory(base & "/public/css", 448, 1)
+sequence base = filesys:join_path({"tmp", "test_overlay"})
+if not filesys:file_exists(filesys:join_path({base, "public", "css"})) then
+	filesys:create_directory(filesys:join_path({base, "public", "css"}), 448, 1)
 end if
-if not filesys:file_exists(base & "/public/bin") then
-	filesys:create_directory(base & "/public/bin", 448, 1)
+if not filesys:file_exists(filesys:join_path({base, "public", "bin"})) then
+	filesys:create_directory(filesys:join_path({base, "public", "bin"}), 448, 1)
 end if
 
 sequence css_data = "body { color: #333; background: #fff; }\n"

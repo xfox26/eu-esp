@@ -6,7 +6,7 @@ include std/filesys.e
 include esp/http.e
 include esp/multipart.e
 
-sequence tmp_dir = "tmp/test_multipart_uploads"
+sequence tmp_dir = filesys:join_path({"tmp", "test_multipart_uploads"})
 if not filesys:file_exists(tmp_dir) then
 	filesys:create_directory(tmp_dir, 448, 1)
 end if
