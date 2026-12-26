@@ -10,10 +10,9 @@ permissions:
   contents: read
 
 env:
-  # Update to v4.2.0-threaded.9 once released (includes BUG-014/015/016 fixes).
-  TEU_TAG: v4.2.0-threaded.8
-  TEU_LINUX_X64_ASSET: threaded-euphoria-4.2.0-linux-x64-239cd2b.tar.gz
-  TEU_WIN_X64_ASSET: threaded-euphoria-4.2.0-windows-x64-239cd2b.zip
+  TEU_TAG: v4.2.0-threaded.9
+  TEU_LINUX_X64_ASSET: threaded-euphoria-4.2.0-linux-x64-1f78904.tar.gz
+  TEU_WIN_X64_ASSET: threaded-euphoria-4.2.0-windows-x64-1f78904.zip
 
 jobs:
   linux-x64:
