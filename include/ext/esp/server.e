@@ -16,6 +16,7 @@ include std/io.e
 include std/filesys.e
 include std/serialize.e
 include std/hash.e
+include std/process.e
 
 public include ext/esp/http.e
 public include ext/esp/compiler.e
@@ -1180,8 +1181,6 @@ function dispatch_dev_esp(sockets:socket sock, map:map req, sequence esp_path)
 	sequence ctx_file = base_tmp & ".ctx"
 	sequence res_file = base_tmp & ".res"
 	sequence run_file = base_tmp & ".ex"
-	sequence out_file = base_tmp & ".out"
-	sequence err_file = base_tmp & ".err"
 
 	sequence dev_payload = serialize_req_for_dev(req)
 	io:write_file(ctx_file, serialize:serialize(dev_payload), io:BINARY_MODE)
@@ -1255,40 +1254,25 @@ function dispatch_dev_esp(sockets:socket sock, map:map req, sequence esp_path)
 
 	io:write_file(run_file, runner, io:BINARY_MODE)
 
-	sequence cmd = ""
-	ifdef WINDOWS then
-		-- Call eui.exe directly without cmd.exe quoting issues; runner writes res_file directly.
-		cmd = quote_shell_arg(w_eui_path) & " -batch " & quote_shell_arg(run_file)
-	elsedef
-		cmd = quote_shell_arg(w_eui_path) & " -batch " & quote_shell_arg(run_file) &
-			" > " & quote_shell_arg(out_file) & " 2> " & quote_shell_arg(err_file) & " < /dev/null"
-	end ifdef
+	sequence cmd = quote_shell_arg(w_eui_path) & " -batch " & quote_shell_arg(run_file)
+	sequence pr = process:process_run(cmd)
+	integer rc = -1
+	sequence out_data = ""
+	sequence err_data = ""
+	if pr[1] = process:PROC_OK then
+		rc = pr[2]
+		out_data = pr[3]
+		err_data = pr[4]
+	else
+		err_data = pr[4]
+	end if
 
-	ifdef WINDOWS then
-		-- Clear any stale ex.err so we can capture runtime errors from eui.exe without cmd /c
-		filesys:delete_file("ex.err")
-	end ifdef
-	integer rc = system_exec(cmd, 2)
 	object res_data = io:read_file(res_file, io:BINARY_MODE)
-	object out_data = io:read_file(out_file, io:BINARY_MODE)
-	object err_data = io:read_file(err_file, io:BINARY_MODE)
 	if atom(res_data) then res_data = "" end if
-	if atom(out_data) then out_data = "" end if
-	if atom(err_data) then err_data = "" end if
-	ifdef WINDOWS then
-		if rc != 0 and length(err_data) = 0 then
-			object ex_err = io:read_file("ex.err", io:BINARY_MODE)
-			if sequence(ex_err) and length(ex_err) > 0 then
-				err_data = ex_err
-			end if
-		end if
-	end ifdef
 
 	filesys:delete_file(ctx_file)
 	filesys:delete_file(res_file)
 	filesys:delete_file(run_file)
-	filesys:delete_file(out_file)
-	filesys:delete_file(err_file)
 
 	esp_ctx_cleanup_uploads()
 
