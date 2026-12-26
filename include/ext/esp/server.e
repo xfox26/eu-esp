@@ -1254,6 +1254,7 @@ function dispatch_dev_esp(sockets:socket sock, map:map req, sequence esp_path)
 
 	io:write_file(run_file, runner, io:BINARY_MODE)
 
+	filesys:delete_file("ex.err")
 	sequence cmd = quote_shell_arg(w_eui_path) & " -batch " & quote_shell_arg(run_file)
 	sequence pr = process:process_run(cmd)
 	integer rc = -1
@@ -1265,6 +1266,13 @@ function dispatch_dev_esp(sockets:socket sock, map:map req, sequence esp_path)
 		err_data = pr[4]
 	else
 		err_data = pr[4]
+	end if
+	if rc != 0 and length(err_data) = 0 and length(out_data) = 0 then
+		-- On Windows, eui.exe may print fatal runtime errors to the console instead of the stderr pipe
+		object ex_err = io:read_file("ex.err", io:BINARY_MODE)
+		if sequence(ex_err) and length(ex_err) > 0 then
+			err_data = ex_err
+		end if
 	end if
 
 	object res_data = io:read_file(res_file, io:BINARY_MODE)
