@@ -1,11 +1,14 @@
--- ESP + eu-sqlite Notes Demo (Zero-ifdef, SQLite WAL, parameterized SQL, XSS-safe)
+-- ESP + eu-sqlite Notes Demo (Zero-ifdef, .esp pages, SQLite WAL, parameterized SQL, XSS-safe)
+--
+-- HTML UI is rendered by .esp pages under pages/ (index.esp + partials/).
+-- Action and JSON API routes are registered in server.ex.
 --
 -- In a Threaded Euphoria Bundle install:
 --   cd demo/ext/esp/sqlite-notes
 --   eui server.ex --port 8080
 --
 -- From source clones (without Bundle):
---   eui -i include -i /path/to/eu-sqlite/include demo/ext/esp/sqlite-notes/server.ex --port 8080
+--   EUINC=include:/path/to/eu-sqlite/include eui demo/ext/esp/sqlite-notes/server.ex --port 8080
 
 include std/map.e
 include std/convert.e
@@ -81,100 +84,33 @@ function json_escape(sequence s)
 end function
 
 -- ============================================================================
--- Route handlers (each opens a short-lived WAL connection so handlers are
--- 100% isolated and safe across concurrent ESP worker threads / try_call).
+-- Helper used only by this demo so `eui server.ex` works from any directory.
+-- In your own project you do NOT need this function — just set:
+--   map:put(cfg, "pages_dir", "pages")
+--   map:put(cfg, "static_dir", "public")
 -- ============================================================================
 
-procedure handle_index()
-	sequence q = text:trim(req_query("q", ""))
-	atom db = db_open(g_db_path)
-	if db = 0 then
-		res_status(500)
-		res_write("Failed to open SQLite database: " & html_escape(db_errmsg()))
-		return
+function find_demo_dir()
+	if filesys:file_exists("pages") then
+		return ""
 	end if
-
-	object rows = {}
-	if length(q) > 0 then
-		sequence pattern = "%" & q & "%"
-		rows = db_query(db,
-			"SELECT id, title, body, created_at FROM notes " &
-			"WHERE title LIKE ? OR body LIKE ? ORDER BY id DESC",
-			{pattern, pattern})
-	else
-		rows = db_query(db,
-			"SELECT id, title, body, created_at FROM notes ORDER BY id DESC")
+	sequence args = command_line()
+	if length(args) >= 2 then
+		sequence script_dir = filesys:dirname(args[2])
+		if length(script_dir) > 0 and filesys:file_exists(script_dir & "/pages") then
+			return script_dir & "/"
+		end if
 	end if
-	db_close(db)
-
-	if atom(rows) then
-		res_status(500)
-		res_write("SQLite query failed.")
-		return
+	if filesys:file_exists("demo/ext/esp/sqlite-notes/pages") then
+		return "demo/ext/esp/sqlite-notes/"
 	end if
+	return ""
+end function
 
-	res_write("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">")
-	res_write("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">")
-	res_write("<title>ESP + eu-sqlite Notes</title>")
-	res_write("<link rel=\"stylesheet\" href=\"/css/style.css\"></head><body>")
-	res_write("<header class=\"site-header\"><div class=\"container\">")
-	res_write("<a class=\"brand\" href=\"/\">ESP + SQLite Notes</a>")
-	res_write("<nav><a href=\"/\">Notes</a><a href=\"/api/notes\">JSON API</a></nav>")
-	res_write("</div></header><main class=\"container\">")
-
-	res_write("<section class=\"card\">")
-	res_write("<h1>New Note</h1>")
-	res_write("<form class=\"note-form\" method=\"post\" action=\"/notes\">")
-	res_write("<input type=\"text\" name=\"title\" placeholder=\"Title\" required maxlength=\"120\">")
-	res_write("<textarea name=\"body\" rows=\"3\" placeholder=\"Write a note...\"></textarea>")
-	res_write("<button class=\"btn\" type=\"submit\">Save Note</button>")
-	res_write("</form></section>")
-
-	res_write("<section class=\"card\">")
-	res_write("<div class=\"list-header\">")
-	res_write(sprintf("<h2>Saved Notes (%d)</h2>", length(rows)))
-	res_write("<form class=\"search-form\" method=\"get\" action=\"/\">")
-	res_write("<input type=\"text\" name=\"q\" placeholder=\"Search...\" value=\"")
-	res_write_escaped(q)
-	res_write("\"><button class=\"btn btn-secondary\" type=\"submit\">Search</button>")
-	if length(q) > 0 then
-		res_write(" <a class=\"btn btn-secondary\" href=\"/\">Clear</a>")
-	end if
-	res_write("</form></div>")
-
-	if length(rows) = 0 then
-		res_write("<p class=\"muted\">No notes found.</p>")
-	else
-		for i = 1 to length(rows) do
-			sequence r = rows[i]
-			atom nid = r[1]
-			sequence title = r[2]
-			sequence body = r[3]
-			sequence created_at = r[4]
-
-			res_write("<article class=\"note\">")
-			res_write("<div class=\"note-head\"><h3>")
-			res_write_escaped(title)
-			res_write("</h3><span class=\"muted\">")
-			res_write_escaped(created_at)
-			res_write("</span></div>")
-			if length(body) > 0 then
-				res_write("<p>")
-				res_write_escaped(body)
-				res_write("</p>")
-			end if
-			res_write(sprintf("<form method=\"post\" action=\"/notes/%d/delete\">", nid))
-			res_write("<button class=\"btn btn-danger btn-sm\" type=\"submit\">Delete</button>")
-			res_write("</form></article>")
-		end for
-	end if
-
-	res_write("</section></main>")
-	res_write("<footer class=\"site-footer\"><div class=\"container\">")
-	res_write("Powered by eu-esp + eu-sqlite (SQLite ")
-	res_write_escaped(db_version())
-	res_write(")</div></footer></body></html>")
-end procedure
+-- ============================================================================
+-- Action & JSON API route handlers (each opens a short-lived WAL connection so
+-- handlers are isolated and safe across concurrent worker threads / try_call).
+-- ============================================================================
 
 procedure handle_create_note()
 	sequence title = text:trim(req_form("title", ""))
@@ -250,20 +186,11 @@ procedure handle_api_notes()
 end procedure
 
 procedure main()
+	sequence base = find_demo_dir()
 	sequence host = "127.0.0.1"
 	integer port = 8080
-	sequence static_dir = "public"
 
 	sequence args = command_line()
-	if not filesys:file_exists(static_dir) and length(args) >= 2 then
-		sequence script_dir = filesys:dirname(args[2])
-		if length(script_dir) > 0 and filesys:file_exists(script_dir & "/public") then
-			static_dir = script_dir & "/public"
-		elsif filesys:file_exists("demo/ext/esp/sqlite-notes/public") then
-			static_dir = "demo/ext/esp/sqlite-notes/public"
-		end if
-	end if
-
 	integer i = 3
 	while i <= length(args) do
 		sequence a = args[i]
@@ -286,13 +213,17 @@ procedure main()
 		abort(1)
 	end if
 
+	-- Share the configured DB path with .esp pages via app state
+	-- (available in both ESP_DEV subprocesses and ESP_PROD workers).
+	app_set("db_path", g_db_path)
+
 	map:map cfg = map:new()
 	map:put(cfg, "host", host)
 	map:put(cfg, "port", port)
-	map:put(cfg, "static_dir", static_dir)
+	map:put(cfg, "pages_dir", base & "pages")
+	map:put(cfg, "static_dir", base & "public")
 
 	integer srv = esp_create(cfg)
-	esp_route(srv, "GET", "/", routine_id("handle_index"))
 	esp_route(srv, "POST", "/notes", routine_id("handle_create_note"))
 	esp_route(srv, "POST", "/notes/:id/delete", routine_id("handle_delete_note"))
 	esp_route(srv, "GET", "/api/notes", routine_id("handle_api_notes"))
