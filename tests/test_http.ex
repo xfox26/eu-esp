@@ -179,13 +179,13 @@ test_equal("res_redirect ended", 1, esp_ctx_is_ended())
 -- ============================================================================
 -- 5. Upload helpers & cleanup
 -- ============================================================================
-sequence tmp_dir = "tmp/test_http_uploads"
+sequence tmp_dir = filesys:join_path({"tmp", "test_http_uploads"})
 if not filesys:file_exists(tmp_dir) then
 	filesys:create_directory(tmp_dir, 448, 1)
 end if
-sequence f1_tmp = tmp_dir & "/up1.bin"
-sequence f2_tmp = tmp_dir & "/up2.bin"
-sequence f1_dest = tmp_dir & "/saved/final1.bin"
+sequence f1_tmp = filesys:join_path({tmp_dir, "up1.bin"})
+sequence f2_tmp = filesys:join_path({tmp_dir, "up2.bin"})
+sequence f1_dest = filesys:join_path({tmp_dir, "saved", "final1.bin"})
 sequence bin_data = {0, 1, 2, 127, 128, 254, 255, 'A', 'Z'}
 io:write_file(f1_tmp, bin_data, io:BINARY_MODE)
 io:write_file(f2_tmp, "discard-me", io:BINARY_MODE)
