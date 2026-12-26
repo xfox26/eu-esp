@@ -42,23 +42,30 @@ jobs:
           TAG="${GITHUB_REF_NAME}"
           PKG_DIR="pkg/${{ matrix.platform }}"
           mkdir -p \
-            "$PKG_DIR/include/esp" \
+            "$PKG_DIR/include/ext/esp" \
             "$PKG_DIR/tools" \
             "$PKG_DIR/demo/ext/esp" \
             "$PKG_DIR/docs/ext/esp" \
             dist
 
-          cp esp/*.e "$PKG_DIR/include/esp/"
+          cp esp/*.e "$PKG_DIR/include/ext/esp/"
           cp tools/esp_build.ex "$PKG_DIR/tools/"
           cp -r demo/* "$PKG_DIR/demo/ext/esp/"
           cp docs/README.md docs/API.md docs/ARCHITECTURE.md "$PKG_DIR/docs/ext/esp/"
-          cp LICENSE "$PKG_DIR/"
+          cp LICENSE "$PKG_DIR/THIRD_PARTY_NOTICES.txt"
+
+          # Align staged includes and codegen templates with Bundle layout (include/ext/esp/).
+          sed -i 's|include esp/|include ext/esp/|g' \
+            "$PKG_DIR"/include/ext/esp/*.e \
+            "$PKG_DIR/tools/esp_build.ex" \
+            "$PKG_DIR/demo/ext/esp/server.ex" \
+            "$PKG_DIR"/docs/ext/esp/*.md
 
           ARCHIVE="eu-esp-${TAG}-${{ matrix.platform }}.${{ matrix.ext }}"
           if [ "${{ matrix.ext }}" = "tar.gz" ]; then
-            tar -C "$PKG_DIR" -czf "dist/${ARCHIVE}" include tools demo docs LICENSE
+            tar -C "$PKG_DIR" -czf "dist/${ARCHIVE}" include tools demo docs THIRD_PARTY_NOTICES.txt
           else
-            (cd "$PKG_DIR" && zip -qr "$GITHUB_WORKSPACE/dist/${ARCHIVE}" include tools demo docs LICENSE)
+            (cd "$PKG_DIR" && zip -qr "$GITHUB_WORKSPACE/dist/${ARCHIVE}" include tools demo docs THIRD_PARTY_NOTICES.txt)
           fi
           ls -lh "dist/${ARCHIVE}"
 
