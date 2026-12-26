@@ -72,9 +72,9 @@ end function
 
 procedure print_usage()
 	puts(1,
-		"Usage: eui tools/esp_build.ex [app_dir] [options]\n\n" &
+		"Usage: eui tools/esp_build.ex <app_dir> [options]\n\n" &
 		"Options:\n" &
-		"  --app <dir>      Application directory (default: demo/ext/esp/simple-server)\n" &
+		"  --app <dir>      Application directory (required unless --server and --pages are set)\n" &
 		"  --server <file>  Entry server script (default: <app>/server.ex)\n" &
 		"  --pages <dir>    .esp pages directory (default: <app>/pages)\n" &
 		"  --public <dir>   Static public directory for ESP1 overlay (default: <app>/public)\n" &
@@ -87,6 +87,11 @@ end procedure
 
 procedure main()
 	sequence args = command_line()
+	if length(args) < 3 then
+		print_usage()
+		abort(0)
+	end if
+
 	sequence app_dir = ""
 	sequence server_file = ""
 	sequence pages_dir = ""
@@ -132,28 +137,35 @@ procedure main()
 		end if
 	end while
 
-	if length(app_dir) = 0 then
-		app_dir = "demo/ext/esp/simple-server"
+	if length(app_dir) = 0 and (length(server_file) = 0 or length(pages_dir) = 0) then
+		puts(2, "esp_build: missing <app_dir> (or provide both --server and --pages)\n\n")
+		print_usage()
+		abort(1)
 	end if
-	app_dir = norm_slashes(app_dir)
-	while length(app_dir) > 1 and app_dir[$] = '/' do
-		app_dir = app_dir[1 .. $ - 1]
-	end while
+
+	sequence base_prefix = ""
+	if length(app_dir) > 0 then
+		app_dir = norm_slashes(app_dir)
+		while length(app_dir) > 1 and app_dir[$] = '/' do
+			app_dir = app_dir[1 .. $ - 1]
+		end while
+		base_prefix = app_dir & "/"
+	end if
 
 	if length(server_file) = 0 then
-		server_file = app_dir & "/server.ex"
+		server_file = base_prefix & "server.ex"
 	end if
 	if length(pages_dir) = 0 then
-		pages_dir = app_dir & "/pages"
+		pages_dir = base_prefix & "pages"
 	end if
 	if length(public_dir) = 0 then
-		public_dir = app_dir & "/public"
+		public_dir = base_prefix & "public"
 	end if
 	if length(out_exe) = 0 then
 		ifdef WINDOWS then
-			out_exe = app_dir & "/esp_app.exe"
+			out_exe = base_prefix & "esp_app.exe"
 		elsedef
-			out_exe = app_dir & "/esp_app"
+			out_exe = base_prefix & "esp_app"
 		end ifdef
 	end if
 	if length(euc_bin) = 0 then
