@@ -2,6 +2,7 @@ include std/map.e
 include std/convert.e
 include std/error.e
 include std/text.e
+include std/filesys.e
 include esp/server.e
 
 ifdef ESP_PROD_BUNDLE then
@@ -56,9 +57,25 @@ procedure main()
 	ifdef ESP_PROD_BUNDLE then
 		map:put(cfg, "mode", ESP_PROD)
 	elsedef
+		sequence pages_dir = "pages"
+		sequence static_dir = "public"
+		if not filesys:file_exists(pages_dir) then
+			sequence args = command_line()
+			sequence script_dir = ""
+			if length(args) >= 2 then
+				script_dir = filesys:dirname(args[2])
+			end if
+			if length(script_dir) > 0 and filesys:file_exists(script_dir & "/pages") then
+				pages_dir = script_dir & "/pages"
+				static_dir = script_dir & "/public"
+			elsif filesys:file_exists("demo/pages") then
+				pages_dir = "demo/pages"
+				static_dir = "demo/public"
+			end if
+		end if
 		map:put(cfg, "mode", ESP_DEV)
-		map:put(cfg, "pages_dir", "demo/pages")
-		map:put(cfg, "static_dir", "demo/public")
+		map:put(cfg, "pages_dir", pages_dir)
+		map:put(cfg, "static_dir", static_dir)
 		map:put(cfg, "cache_dir", ".esp_cache")
 	end ifdef
 
