@@ -81,11 +81,19 @@ test_true("missing include error message", match("not found", esp_compiler_last_
 -- 4. Runtime execution test of transpiled .e page via eui subprocess
 sequence runner_path = base & "/out/run_index.ex"
 sequence out_txt = base & "/out/run_output.html"
+sequence out_e_fwd = out_e
+for i = 1 to length(out_e_fwd) do
+	if out_e_fwd[i] = '\\' then out_e_fwd[i] = '/' end if
+end for
+sequence out_txt_fwd = out_txt
+for i = 1 to length(out_txt_fwd) do
+	if out_txt_fwd[i] = '\\' then out_txt_fwd[i] = '/' end if
+end for
 sequence runner_code =
 	"include std/map.e\n" &
 	"include std/io.e\n" &
 	"include esp/http.e\n" &
-	"include " & out_e & "\n" &
+	"include " & out_e_fwd & "\n" &
 	"map:map q = map:new()\n" &
 	"map:put(q, \"t\", \"<Home>\")\n" &
 	"map:put(q, \"q\", \"<script>alert('x')</script>\")\n" &
@@ -95,14 +103,18 @@ sequence runner_code =
 	"esp_ctx_set_request(req)\n" &
 	"esp_page_index()\n" &
 	"map:map res = esp_ctx_get_response()\n" &
-	"io:write_file(\"" & out_txt & "\", map:get(res, \"body\", \"\"), io:BINARY_MODE)\n"
+	"io:write_file(\"" & out_txt_fwd & "\", map:get(res, \"body\", \"\"), io:BINARY_MODE)\n"
 io:write_file(runner_path, runner_code, io:BINARY_MODE)
 
-sequence eui_bin = "/home/doug/threadEU/source/build-linux-x64/eui"
-if not filesys:file_exists(eui_bin) then
-	eui_bin = "eui"
-end if
-integer rc = system_exec(eui_bin & " -batch " & runner_path, 2)
+sequence eui_bin = "eui"
+ifdef WINDOWS then
+	eui_bin = "eui.exe"
+elsedef
+	if filesys:file_exists("/home/doug/threadEU/source/build-linux-x64/eui") then
+		eui_bin = "/home/doug/threadEU/source/build-linux-x64/eui"
+	end if
+end ifdef
+integer rc = system_exec(eui_bin & " -batch -i . " & runner_path, 2)
 test_equal("transpiled page executes cleanly", 0, rc)
 sequence html = io:read_file(out_txt, io:BINARY_MODE)
 test_true("runtime <%= %> escapes header", match("<header>Title: &lt;Home&gt;</header>", html) > 0)
