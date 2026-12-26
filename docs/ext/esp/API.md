@@ -1,6 +1,6 @@
 # eu-esp (Euphoria Server Pages) — API Reference
 
-> Auto-generated from `--**` docstrings in `esp/` by `gen_ext_docs.py`.
+> Auto-generated from `--**` docstrings in `include/ext/esp/` by `gen_ext_docs.py`.
 
 ## Modules
 

@@ -4,7 +4,7 @@ include std/io.e
 include std/filesys.e
 include std/thread.e
 
-include esp/http.e
+include ext/esp/http.e
 
 function find_hdr(sequence hdrs, sequence name)
 	for i = 1 to length(hdrs) do

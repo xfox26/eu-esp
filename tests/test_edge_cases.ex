@@ -8,7 +8,7 @@ include std/text.e
 include std/convert.e
 include std/error.e
 
-include esp/server.e
+include ext/esp/server.e
 
 constant TEST_HOST = "127.0.0.1"
 constant EDGE_PORT = 18971

@@ -23,11 +23,11 @@ ESP is built around four core principles:
 
 | File | Responsibility |
 | :--- | :--- |
-| `esp/server.e` | HTTP/1.1 `accept()` loop, buffered channel (`chan_create`), worker pool, routing, middleware, request/response parsing and serialization, static files (`ETag`/`304`), `ESP_DEV` and `ESP_PROD` dispatch. |
-| `esp/http.e` | Per-thread/request API (`req_*`, `res_*`, `session_*`, `app_*`, uploads, `html_escape`, `url_encode`, `url_decode`, `esp_safe_filename`). |
-| `esp/multipart.e` | Safe `multipart/form-data` parser enforcing `max_upload_bytes`, writing unique temp files in `upload_tmp_dir`, and cleaning up unsaved uploads. |
-| `esp/compiler.e` | `.esp` → `.e` preprocessor (with `-- @esp:<file>:<line>` markers and circular `<%@ include %>` detection) and `routes_gen.e` generator. |
-| `esp/overlay.e` | `"ESP1"` binary overlay packager and runtime reader with lock-free `shared_freeze()` caching for small assets and on-demand `seek` reads for large ones. |
+| `include/ext/esp/server.e` | HTTP/1.1 `accept()` loop, buffered channel (`chan_create`), worker pool, routing, middleware, request/response parsing and serialization, static files (`ETag`/`304`), `ESP_DEV` and `ESP_PROD` dispatch. |
+| `include/ext/esp/http.e` | Per-thread/request API (`req_*`, `res_*`, `session_*`, `app_*`, uploads, `html_escape`, `url_encode`, `url_decode`, `esp_safe_filename`). |
+| `include/ext/esp/multipart.e` | Safe `multipart/form-data` parser enforcing `max_upload_bytes`, writing unique temp files in `upload_tmp_dir`, and cleaning up unsaved uploads. |
+| `include/ext/esp/compiler.e` | `.esp` → `.e` preprocessor (with `-- @esp:<file>:<line>` markers and circular `<%@ include %>` detection) and `routes_gen.e` generator. |
+| `include/ext/esp/overlay.e` | `"ESP1"` binary overlay packager and runtime reader with lock-free `shared_freeze()` caching for small assets and on-demand `seek` reads for large ones. |
 | `tools/esp_build.ex` | CLI builder that transpiles pages, invokes `euc -D ESP_PROD_BUNDLE`, and appends the `"ESP1"` overlay. |
 
 ---
@@ -134,7 +134,7 @@ In Euphoria, a `std/map.e` handle is an **integer index** into `eumem:ram_space`
 
 ## 6. How the `.esp` Preprocessor Works
 
-`esp/compiler.e` converts each `.esp` page into a Euphoria module exporting `public procedure esp_page_<slug>()`:
+`include/ext/esp/compiler.e` converts each `.esp` page into a Euphoria module exporting `public procedure esp_page_<slug>()`:
 
 - Plain HTML → `res_write("...")` escaping `\`, `"`, `\r`, `\n`, `\t`, and `\0`.
 - `<% code %>` → raw Euphoria code emitted directly.
@@ -183,5 +183,5 @@ Operating systems ignore trailing bytes appended after ELF/PE binaries. At start
 
 Because `std/try.e:try_call()` spawns a short-lived OS thread per call to guarantee true memory isolation and `crash()` rollback, there is a deliberate trade-off:
 - **Benefit:** A crashing route can never corrupt or bring down the server; all partial context/state changes roll back automatically.
-- **Cost:** Creating/joining an OS thread adds ~0.99 ms per dynamic request (see [`benchmarks/RESULTS.md`](../benchmarks/RESULTS.md)).
+- **Cost:** Creating/joining an OS thread adds ~0.99 ms per dynamic request (see [`benchmarks/RESULTS.md`](../../../benchmarks/RESULTS.md)).
 - **Static assets (`200` and `304`)** bypass `try_call()` entirely and read directly from `shared_freeze()` in the worker pool, reaching **13,333 req/s** in local benchmarks.

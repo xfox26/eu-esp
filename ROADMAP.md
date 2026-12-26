@@ -40,7 +40,7 @@ flowchart TD
 
 - [x] `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.gitignore`, `eu.cfg`, `LICENSE`, `README.md`
 - [x] Git `master` connected to `https://github.com/xfox26/eu-esp`
-- [x] Directory skeleton: `esp/`, `tools/`, `tests/`, `demo/pages/partials/`, `demo/public/css/`
+- [x] Directory skeleton: `esp/`, `tools/`, `tests/`, `demo/ext/esp/pages/partials/`, `demo/ext/esp/public/css/`
 
 ---
 
@@ -122,12 +122,12 @@ flowchart TD
 ## Block 8 — Demo Application (`demo/`)
 **Status:** `[x]` Done
 
-- [x] `demo/server.ex` (`ESP_DEV`, `ESP_PROD`, and `ESP_PROD_BUNDLE`)
-- [x] `demo/pages/partials/header.esp` & `footer.esp`
-- [x] `demo/pages/index.esp` (XSS-escaped `?nome=`, atomic `app_inc`, session)
-- [x] `demo/pages/upload.esp` (multipart upload to `./uploads/` via `esp_safe_filename`)
-- [x] `demo/pages/crash_test.esp` (`/crash` → HTTP `500` isolation test)
-- [x] `demo/public/css/style.css`
+- [x] `demo/ext/esp/server.ex` (`ESP_DEV`, `ESP_PROD`, and `ESP_PROD_BUNDLE`)
+- [x] `demo/ext/esp/pages/partials/header.esp` & `footer.esp`
+- [x] `demo/ext/esp/pages/index.esp` (XSS-escaped `?nome=`, atomic `app_inc`, session)
+- [x] `demo/ext/esp/pages/upload.esp` (multipart upload to `./uploads/` via `esp_safe_filename`)
+- [x] `demo/ext/esp/pages/crash_test.esp` (`/crash` → HTTP `500` isolation test)
+- [x] `demo/ext/esp/public/css/style.css`
 
 ---
 
@@ -137,7 +137,7 @@ flowchart TD
 - [x] Unit test suite (`eutest`): 5/5 files passing (`100% success`)
 - [x] `ESP_DEV` integration: `GET /`, XSS escape, `POST /upload`, `/css/style.css` (`ETag`), live hot-reload verified without restart
 - [x] Isolated `ESP_PROD_BUNDLE` binary (`/tmp/esp_isolated_test`, no `pages/` or `public/`): 20/20 parallel `GET /` (`visits=21`), overlay CSS `200` + `If-None-Match` `304`, `POST /upload` saved to `./uploads/`, `GET /crash` `500` → `GET /` `200` (`visits=22`)
-- [x] Ecosystem-standard `--**` docstrings (`esp/*.e`), `docs/API.md` (77 routines, 4 constants), `docs/README.md`, `docs/ARCHITECTURE.md` (English), and `README.md`
+- [x] Ecosystem-standard `--**` docstrings (`include/ext/esp/*.e`), `docs/ext/esp/API.md` (77 routines, 4 constants), `docs/ext/esp/README.md`, `docs/ext/esp/ARCHITECTURE.md` (English), and `README.md`
 - [x] Legacy prompt document removed and temp directories cleaned
 
 ---

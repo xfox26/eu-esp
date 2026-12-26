@@ -17,7 +17,7 @@ Multi-thread HTTP/1.1 server and classic-ASP-style `.esp` dynamic page engine fo
 Run the demo in hot-reload development mode:
 
 ```bash
-eui demo/server.ex --port 8080
+eui demo/ext/esp/server.ex --port 8080
 ```
 
 Build a self-contained portable binary (`ESP_PROD_BUNDLE` + `"ESP1"` overlay):
@@ -34,9 +34,9 @@ eutest -verbose tests/test_http.ex tests/test_compiler.ex tests/test_overlay.ex 
 
 ## Documentation
 
-- [Documentation Overview](docs/README.md)
-- [Architecture, Philosophy & Lifecycle](docs/ARCHITECTURE.md)
-- [API Reference](docs/API.md) — all 77 public routines and 4 constants in `esp/*.e`
+- [Documentation Overview](docs/ext/esp/README.md)
+- [Architecture, Philosophy & Lifecycle](docs/ext/esp/ARCHITECTURE.md)
+- [API Reference](docs/ext/esp/API.md) — all 77 public routines and 4 constants in `include/ext/esp/*.e`
 - [Benchmarks & Edge-Case Report](benchmarks/RESULTS.md)
 - [Roadmap](ROADMAP.md) — all v1 blocks completed (0–10)
 - [Agent Conventions](AGENTS.md)

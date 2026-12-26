@@ -8,7 +8,7 @@ include std/filesys.e
 include std/text.e
 include std/convert.e
 
-include esp/server.e
+include ext/esp/server.e
 
 constant TEST_HOST = "127.0.0.1"
 constant PROD_PORT = 18921

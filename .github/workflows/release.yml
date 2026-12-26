@@ -48,18 +48,11 @@ jobs:
             "$PKG_DIR/docs/ext/esp" \
             dist
 
-          cp esp/*.e "$PKG_DIR/include/ext/esp/"
+          cp include/ext/esp/*.e "$PKG_DIR/include/ext/esp/"
           cp tools/esp_build.ex "$PKG_DIR/tools/"
-          cp -r demo/* "$PKG_DIR/demo/ext/esp/"
-          cp docs/README.md docs/API.md docs/ARCHITECTURE.md "$PKG_DIR/docs/ext/esp/"
+          cp -r demo/ext/esp/* "$PKG_DIR/demo/ext/esp/"
+          cp docs/ext/esp/README.md docs/ext/esp/API.md docs/ext/esp/ARCHITECTURE.md "$PKG_DIR/docs/ext/esp/"
           cp LICENSE "$PKG_DIR/THIRD_PARTY_NOTICES.txt"
-
-          # Align staged includes and codegen templates with Bundle layout (include/ext/esp/).
-          sed -i 's|include esp/|include ext/esp/|g' \
-            "$PKG_DIR"/include/ext/esp/*.e \
-            "$PKG_DIR/tools/esp_build.ex" \
-            "$PKG_DIR/demo/ext/esp/server.ex" \
-            "$PKG_DIR"/docs/ext/esp/*.md
 
           ARCHIVE="eu-esp-${TAG}-${{ matrix.platform }}.${{ matrix.ext }}"
           if [ "${{ matrix.ext }}" = "tar.gz" ]; then

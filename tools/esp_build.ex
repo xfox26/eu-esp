@@ -12,8 +12,8 @@ include std/filesys.e
 include std/text.e
 include std/map.e
 
-include esp/compiler.e
-include esp/overlay.e
+include ext/esp/compiler.e
+include ext/esp/overlay.e
 
 function norm_slashes(sequence path)
 	sequence out = path
@@ -74,7 +74,7 @@ procedure print_usage()
 	puts(1,
 		"Usage: eui tools/esp_build.ex [app_dir] [options]\n\n" &
 		"Options:\n" &
-		"  --app <dir>      Application directory (default: demo)\n" &
+		"  --app <dir>      Application directory (default: demo/ext/esp)\n" &
 		"  --server <file>  Entry server script (default: <app>/server.ex)\n" &
 		"  --pages <dir>    .esp pages directory (default: <app>/pages)\n" &
 		"  --public <dir>   Static public directory for ESP1 overlay (default: <app>/public)\n" &
@@ -133,7 +133,7 @@ procedure main()
 	end while
 
 	if length(app_dir) = 0 then
-		app_dir = "demo"
+		app_dir = "demo/ext/esp"
 	end if
 	app_dir = norm_slashes(app_dir)
 	while length(app_dir) > 1 and app_dir[$] = '/' do
@@ -192,7 +192,7 @@ procedure main()
 	printf(1, "[2/3] Compiling %s -> %s ...\n", {server_file, out_exe})
 	sequence euc_cmd = quote_arg(euc_bin) &
 		" -D ESP_PROD_BUNDLE" &
-		" -i . -i " & quote_arg(gen_dir) &
+		" -i include -i " & quote_arg(gen_dir) &
 		" -o " & quote_arg(out_exe) &
 		" " & quote_arg(server_file)
 	integer rc = system_exec(euc_cmd, 2)

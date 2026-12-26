@@ -11,7 +11,7 @@ include std/io.e
 include std/filesys.e
 include std/thread.e
 
-include esp/http.e
+include ext/esp/http.e
 
 constant DEFAULT_MAX_UPLOAD_BYTES = 10485760   -- 10 MiB
 

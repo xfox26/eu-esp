@@ -3,7 +3,7 @@ include std/io.e
 include std/filesys.e
 include std/map.e
 
-include esp/overlay.e
+include ext/esp/overlay.e
 
 sequence base = filesys:join_path({"tmp", "test_overlay"})
 if not filesys:file_exists(filesys:join_path({base, "public", "css"})) then

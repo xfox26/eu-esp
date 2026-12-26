@@ -17,10 +17,10 @@ include std/filesys.e
 include std/serialize.e
 include std/hash.e
 
-public include esp/http.e
-public include esp/compiler.e
-public include esp/overlay.e
-public include esp/multipart.e
+public include ext/esp/http.e
+public include ext/esp/compiler.e
+public include ext/esp/overlay.e
+public include ext/esp/multipart.e
 
 --** Development mode: hot-reload `.esp` pages via isolated `eui` subprocess.
 public constant ESP_DEV  = 1
@@ -1066,7 +1066,7 @@ function dispatch_dev_esp(sockets:socket sock, map:map req, sequence esp_path)
 		"include std/io.e\n" &
 		"include std/map.e\n" &
 		"include std/serialize.e\n" &
-		"include esp/http.e\n" &
+		"include ext/esp/http.e\n" &
 		"include " & filesys:filename(cache_e) & "\n" &
 		"constant HEX = \"0123456789abcdef\"\n" &
 		"function to_hex(sequence s)\n" &

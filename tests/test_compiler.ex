@@ -2,7 +2,7 @@ include std/unittest.e
 include std/io.e
 include std/filesys.e
 
-include esp/compiler.e
+include ext/esp/compiler.e
 
 sequence base = filesys:join_path({"tmp", "test_compiler"})
 if not filesys:file_exists(filesys:join_path({base, "pages", "partials"})) then
@@ -96,7 +96,7 @@ end for
 sequence runner_code =
 	"include std/map.e\n" &
 	"include std/io.e\n" &
-	"include esp/http.e\n" &
+	"include ext/esp/http.e\n" &
 	"include " & out_e_fwd & "\n" &
 	"map:map q = map:new()\n" &
 	"map:put(q, \"t\", \"<Home>\")\n" &

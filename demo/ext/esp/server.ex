@@ -3,7 +3,7 @@ include std/convert.e
 include std/error.e
 include std/text.e
 include std/filesys.e
-include esp/server.e
+include ext/esp/server.e
 
 ifdef ESP_PROD_BUNDLE then
 	include routes_gen.e
@@ -68,9 +68,9 @@ procedure main()
 			if length(script_dir) > 0 and filesys:file_exists(script_dir & "/pages") then
 				pages_dir = script_dir & "/pages"
 				static_dir = script_dir & "/public"
-			elsif filesys:file_exists("demo/pages") then
-				pages_dir = "demo/pages"
-				static_dir = "demo/public"
+			elsif filesys:file_exists("demo/ext/esp/pages") then
+				pages_dir = "demo/ext/esp/pages"
+				static_dir = "demo/ext/esp/public"
 			end if
 		end if
 		map:put(cfg, "mode", ESP_DEV)

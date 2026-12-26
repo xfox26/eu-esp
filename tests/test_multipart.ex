@@ -3,8 +3,8 @@ include std/map.e
 include std/io.e
 include std/filesys.e
 
-include esp/http.e
-include esp/multipart.e
+include ext/esp/http.e
+include ext/esp/multipart.e
 
 sequence tmp_dir = filesys:join_path({"tmp", "test_multipart_uploads"})
 if not filesys:file_exists(tmp_dir) then

@@ -16,7 +16,7 @@
 
 ```euphoria
 include std/map.e
-include esp/server.e
+include ext/esp/server.e
 
 procedure hello()
     res_write("Hello, ")
@@ -35,7 +35,7 @@ esp_start(srv)
 ## Building a Single Portable Executable
 
 ```bash
-eui tools/esp_build.ex demo -o demo/esp_app
+eui tools/esp_build.ex demo/ext/esp -o demo/esp_app
 ```
 
 Copy only `demo/esp_app` (no `pages/` or `public/` needed) to any directory and run:
@@ -48,6 +48,6 @@ Copy only `demo/esp_app` (no `pages/` or `public/` needed) to any directory and 
 
 - [Architecture, Philosophy & Lifecycle Guide](./ARCHITECTURE.md) — Didactic walkthrough of how ESP works, threading, `ESP_DEV` vs `ESP_PROD` vs `ESP_PROD_BUNDLE`, and the `"ESP1"` overlay.
 - [API Reference](./API.md) — Generated from `--**` docstrings across `esp/*.e` (77 routines, 4 constants).
-- [Benchmarks & Edge-Case Report](../benchmarks/RESULTS.md) — Real `euc` measurements, bug findings, and v1.1 performance notes.
-- [Demo](../demo/server.ex) — Complete runnable app exercising `ESP_DEV`, `ESP_PROD`, `ESP_PROD_BUNDLE`, uploads, sessions, atomic counters, and crash isolation.
-- [Roadmap](../ROADMAP.md) — Implementation blocks and validation tracking.
+- [Benchmarks & Edge-Case Report](../../../benchmarks/RESULTS.md) — Real `euc` measurements, bug findings, and v1.1 performance notes.
+- [Demo](../../../demo/ext/esp/server.ex) — Complete runnable app exercising `ESP_DEV`, `ESP_PROD`, `ESP_PROD_BUNDLE`, uploads, sessions, atomic counters, and crash isolation.
+- [Roadmap](../../../ROADMAP.md) — Implementation blocks and validation tracking.

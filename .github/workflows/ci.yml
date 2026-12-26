@@ -59,7 +59,7 @@ jobs:
       - name: Build & smoke-test single-executable demo (ESP_PROD_BUNDLE + ESP1 overlay)
         run: |
           mkdir -p tmp
-          eui tools/esp_build.ex demo -o tmp/demo_esp
+          eui tools/esp_build.ex demo/ext/esp -o tmp/demo_esp
           MAGIC=$(tail -c 16 tmp/demo_esp | head -c 4)
           test "$MAGIC" = "ESP1"
 

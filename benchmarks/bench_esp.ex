@@ -19,7 +19,7 @@ include std/filesys.e
 include std/sort.e
 include std/convert.e
 
-include esp/server.e
+include ext/esp/server.e
 
 constant BENCH_HOST = "127.0.0.1"
 constant BENCH_PORT = 18975

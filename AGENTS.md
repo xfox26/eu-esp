@@ -3,7 +3,7 @@
 ## Project Overview
 - **Project:** **ESP (Euphoria Server Pages)** v1 for `threaded_euphoria` (Linux & Windows).
 - **Goal:** Multi-thread HTTP/1.1 server with classic-ASP-style `.esp` dynamic pages, `multipart/form-data` uploads, `ESP_DEV` hot-reload, `ESP_PROD` in-process worker pool, and single-file portable executable bundling via `"ESP1"` binary overlay appended to `euc` output.
-- **Documentation:** See [docs/README.md](docs/README.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/API.md](docs/API.md), and [ROADMAP.md](ROADMAP.md).
+- **Documentation:** See [docs/ext/esp/README.md](docs/ext/esp/README.md), [docs/ext/esp/ARCHITECTURE.md](docs/ext/esp/ARCHITECTURE.md), [docs/ext/esp/API.md](docs/ext/esp/API.md), and [ROADMAP.md](ROADMAP.md).
 - **License:** MIT (Douglas Pereira).
 
 ## Project-Specific Overrides (READ FIRST)
