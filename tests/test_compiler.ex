@@ -57,7 +57,11 @@ io:write_file(base & "/pages/missing_inc.esp",
 sequence out_e = base & "/out/index.e"
 test_equal("transpile index.esp succeeds", 1, esp_transpile_file(base & "/pages/index.esp", out_e))
 sequence gen = io:read_file(out_e, io:BINARY_MODE)
-test_true("contains @esp line marker", match("-- @esp:" & base & "/pages/index.esp:1", gen) > 0)
+sequence base_fwd = base
+for i = 1 to length(base_fwd) do
+	if base_fwd[i] = '\\' then base_fwd[i] = '/' end if
+end for
+test_true("contains @esp line marker", match("-- @esp:" & base_fwd & "/pages/index.esp:1", gen) > 0)
 test_true("contains begin-include marker", match("-- @esp:begin-include:partials/header.esp", gen) > 0)
 test_true("contains escaped res_write_escaped", match("res_write_escaped(req_query(\"q\", \"\"))", gen) > 0)
 test_true("contains raw res_write(raw_html)", match("res_write(raw_html)", gen) > 0)
