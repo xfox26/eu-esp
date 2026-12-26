@@ -71,45 +71,45 @@ flowchart TD
 ---
 
 ## Bloco 2 — Pré-processador `.esp` e Gerador de Rotas (`esp/compiler.e`)
-**Status:** `[ ]` Pendente  
+**Status:** `[x]` Concluído (`eutest` + `euc` 100% PASS)
 **Objetivo:** Converter páginas `.esp` em módulos `.e` válidos e gerar `routes_gen.e`.
 
 ### Tarefas
-- [ ] Parser/lexer de tags:
+- [x] Parser/lexer de tags:
   - `<% codigo %>` → código Euphoria emitido diretamente
   - `<%= expr %>` → `res_write_escaped(expr)`
   - `<%== expr %>` → `res_write(expr)`
   - `<%@ include "caminho/relativo.esp" %>` → inclusão estática em tempo de pré-processamento com **detecção de inclusão circular**
-- [ ] Texto HTML fora das tags → `res_write("...")` escapando corretamente `\`, `"`, `\r`, `\n`, `\t`
-- [ ] Rastreamento de origem: emitir `-- @esp:<arquivo>:<linha>` no `.e` gerado
-- [ ] `esp_transpile_file(esp_path, out_e_path)`
-- [ ] `esp_build_project(pages_dir, out_dir)` varrendo `pages/**/*.esp` e gerando `routes_gen.e` com `esp_register_embedded_pages(srv)`
+- [x] Texto HTML fora das tags → `res_write("...")` escapando corretamente `\`, `"`, `\r`, `\n`, `\t`, `\0`
+- [x] Rastreamento de origem: emitir `-- @esp:<arquivo>:<linha>` no `.e` gerado
+- [x] `esp_transpile_file(esp_path, out_e_path)`
+- [x] `esp_build_project(pages_dir, out_dir)` varrendo `pages/**/*.esp` e gerando `routes_gen.e` com `esp_register_embedded_pages(srv)`
 
 ### Critério de Teste (`tests/test_compiler.ex`)
-- [ ] Transpila `.esp` contendo `<% %>`, `<%= %>`, `<%== %>`, aspas, barras invertidas e múltiplas linhas
-- [ ] Executa o `.e` gerado contra `esp/http.e` e confirma escape XSS em `<%= %>` e saída crua em `<%== %>`
-- [ ] Valida `<%@ include %>` simples, aninhado e detecção/erro explícito em inclusão circular (`a.esp` → `b.esp` → `a.esp`)
-- [ ] Confirma presença dos comentários `-- @esp:<arquivo>:<linha>`
-- [ ] `esp_build_project` gera `routes_gen.e` sintaticamente válido e com as rotas esperadas
-- [ ] Execução limpa com `eui tests/test_compiler.ex`
+- [x] Transpila `.esp` contendo `<% %>`, `<%= %>`, `<%== %>`, aspas, barras invertidas e múltiplas linhas
+- [x] Executa o `.e` gerado contra `esp/http.e` e confirma escape XSS em `<%= %>` e saída crua em `<%== %>`
+- [x] Valida `<%@ include %>` simples, aninhado e detecção/erro explícito em inclusão circular (`a.esp` → `b.esp` → `a.esp`)
+- [x] Confirma presença dos comentários `-- @esp:<arquivo>:<linha>`
+- [x] `esp_build_project` gera `routes_gen.e` sintaticamente válido e com as rotas esperadas
+- [x] Execução limpa com `eui` (`eutest`) e `euc` release
 
 ---
 
 ## Bloco 3 — Overlay Binário `"ESP1"` (`esp/overlay.e`)
-**Status:** `[ ]` Pendente  
+**Status:** `[x]` Concluído (`eutest` + `euc` 100% PASS)
 **Objetivo:** Empacotar `public/` ao final de um executável e ler em runtime com zero-copy/frozen para threads e suporte a `ETag`.
 
 ### Tarefas
-- [ ] Formato binário exato (little-endian):
+- [x] Formato binário exato (little-endian):
   1. Conteúdo bruto concatenado de todos os arquivos de `public/`
   2. Tabela de índice serializada (`url_path`, `offset` relativo ao início do overlay, `size`, `mime_type`, `etag`)
   3. Rodapé fixo de **16 bytes**:
      - `4 bytes`: `"ESP1"`
      - `8 bytes` LE: `overlay_start_offset`
      - `4 bytes` LE: `index_size`
-- [ ] Detector de MIME por extensão (`.html`, `.css`, `.js`, `.json`, `.png`, `.jpg`, `.svg`, `.ico`, `.txt`, `.woff2`, etc.) e cálculo determinístico de `ETag`
-- [ ] Funções de empacotamento: anexar `public/` + índice + rodapé em um arquivo alvo (usado por `tools/esp_build.ex` e testes)
-- [ ] Funções de runtime:
+- [x] Detector de MIME por extensão (`.html`, `.css`, `.js`, `.json`, `.png`, `.jpg`, `.svg`, `.ico`, `.txt`, `.woff2`, etc.) e cálculo determinístico de `ETag`
+- [x] Funções de empacotamento: anexar `public/` + índice + rodapé em um arquivo alvo (usado por `tools/esp_build.ex` e testes)
+- [x] Funções de runtime:
   - Detectar `"ESP1"` nos últimos 16 bytes de um arquivo (default `command_line()[1]`)
   - Carregar índice em memória
   - Congelar arquivos menores com `shared_freeze()` para leitura *lock-free* entre threads
@@ -117,36 +117,36 @@ flowchart TD
   - Lookup por `url_path` retornando metadados + bytes
 
 ### Critério de Teste (`tests/test_overlay.ex`)
-- [ ] Cria arquivo stub em `tmp/`, anexa pasta de teste com arquivos texto e binários (incluindo `\0`)
-- [ ] Reabre o arquivo, valida magic `"ESP1"`, `overlay_start_offset` e `index_size`
-- [ ] Valida round-trip byte-a-byte de cada arquivo, `mime_type` correto e `etag` consistente
-- [ ] Testa arquivo acima do limiar de `shared_freeze()` (caminho de leitura sob demanda via `seek`)
-- [ ] Testa arquivo sem overlay (retorna ausência limpa sem crash)
-- [ ] Execução limpa com `eui tests/test_overlay.ex`
+- [x] Cria arquivo stub em `tmp/`, anexa pasta de teste com arquivos texto e binários (incluindo `\0`)
+- [x] Reabre o arquivo, valida magic `"ESP1"`, `overlay_start_offset` e `index_size`
+- [x] Valida round-trip byte-a-byte de cada arquivo, `mime_type` correto e `etag` consistente
+- [x] Testa arquivo acima do limiar de `shared_freeze()` (caminho de leitura sob demanda via `seek`)
+- [x] Testa arquivo sem overlay e rodapé corrompido (retorna ausência limpa sem crash)
+- [x] Execução limpa com `eui` (`eutest`) e `euc` release
 
 ---
 
 ## Bloco 4 — Parser `multipart/form-data` (`esp/multipart.e`)
-**Status:** `[ ]` Pendente  
+**Status:** `[x]` Concluído (`eutest` + `euc` 100% PASS)
 **Objetivo:** Parse seguro de formulários multipart com limite de tamanho, arquivos temporários e limpeza automática.
 
 ### Tarefas
-- [ ] Extração segura de `boundary` do header `Content-Type` (suportando aspas e parâmetros extras)
-- [ ] Parsing de partes:
+- [x] Extração segura de `boundary` do header `Content-Type` (suportando aspas e parâmetros extras)
+- [x] Parsing de partes:
   - Campos de texto (`form_fields`)
   - Arquivos (`filename`, `content_type`, `size`, `tmp_path`) gravados em `upload_tmp_dir` com nome temporário único
   - Suporte a **múltiplos arquivos** no mesmo campo (`req_files(field)`)
-- [ ] Aplicação de `esp_safe_filename()` no `filename` original
-- [ ] Rejeição segura quando exceder `max_upload_bytes` (sem deixar arquivos parciais órfãos)
-- [ ] Helper de cleanup automático ao final da requisição para remover `tmp_path` não movidos via `req_file_save()`
+- [x] Aplicação de `esp_safe_filename()` no `filename` original
+- [x] Rejeição segura quando exceder `max_upload_bytes` (sem deixar arquivos parciais órfãos)
+- [x] Helper de cleanup automático ao final da requisição para remover `tmp_path` não movidos via `req_file_save()`
 
 ### Critério de Teste (`tests/test_multipart.ex`)
-- [ ] Parse de payload com múltiplos campos de texto + 1 arquivo binário (bytes `\0..\255`)
-- [ ] Parse de múltiplos arquivos sob o mesmo `name="files"`
-- [ ] Rejeição explícita de upload acima de `max_upload_bytes` e ausência de lixo em `tmp/`
-- [ ] Sanitização de `filename="../../etc/passwd"`
-- [ ] Cleanup remove `tmp_path` não salvo e preserva arquivo já movido com `req_file_save()`
-- [ ] Execução limpa com `eui tests/test_multipart.ex`
+- [x] Parse de payload com múltiplos campos de texto + 1 arquivo binário (bytes `\0..\255`)
+- [x] Parse de múltiplos arquivos sob o mesmo `name="files"`
+- [x] Rejeição explícita de upload acima de `max_upload_bytes` e ausência de lixo em `tmp/`
+- [x] Sanitização de `filename="../../etc/passwd"`
+- [x] Cleanup remove `tmp_path` não salvo e preserva arquivo já movido com `req_file_save()`
+- [x] Execução limpa com `eui` (`eutest`) e `euc` release
 
 ---
 
