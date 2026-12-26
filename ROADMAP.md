@@ -40,7 +40,7 @@ flowchart TD
 
 - [x] `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.gitignore`, `eu.cfg`, `LICENSE`, `README.md`
 - [x] Git `master` connected to `https://github.com/xfox26/eu-esp`
-- [x] Directory skeleton: `esp/`, `tools/`, `tests/`, `demo/ext/esp/pages/partials/`, `demo/ext/esp/public/css/`
+- [x] Directory skeleton: `esp/`, `tools/`, `tests/`, `demo/ext/esp/simple-server/pages/partials/`, `demo/ext/esp/simple-server/public/css/`
 
 ---
 
@@ -122,12 +122,12 @@ flowchart TD
 ## Block 8 — Demo Application (`demo/`)
 **Status:** `[x]` Done
 
-- [x] `demo/ext/esp/server.ex` (zero-`ifdef`, automatic `ESP_DEV`/`ESP_PROD` via `esp_create()`)
-- [x] `demo/ext/esp/pages/partials/header.esp` & `footer.esp`
-- [x] `demo/ext/esp/pages/index.esp` (XSS-escaped `?name=`, atomic `app_inc`, session)
-- [x] `demo/ext/esp/pages/upload.esp` (multipart upload to `./uploads/` via `esp_safe_filename`)
-- [x] `demo/ext/esp/pages/crash_test.esp` (`/crash` → HTTP `500` isolation test)
-- [x] `demo/ext/esp/public/css/style.css`
+- [x] `demo/ext/esp/simple-server/server.ex` (zero-`ifdef`, automatic `ESP_DEV`/`ESP_PROD` via `esp_create()`)
+- [x] `demo/ext/esp/simple-server/pages/partials/header.esp` & `footer.esp`
+- [x] `demo/ext/esp/simple-server/pages/index.esp` (XSS-escaped `?name=`, atomic `app_inc`, session)
+- [x] `demo/ext/esp/simple-server/pages/upload.esp` (multipart upload to `./uploads/` via `esp_safe_filename`)
+- [x] `demo/ext/esp/simple-server/pages/crash_test.esp` (`/crash` → HTTP `500` isolation test)
+- [x] `demo/ext/esp/simple-server/public/css/style.css`
 
 ---
 

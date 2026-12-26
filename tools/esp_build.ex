@@ -74,7 +74,7 @@ procedure print_usage()
 	puts(1,
 		"Usage: eui tools/esp_build.ex [app_dir] [options]\n\n" &
 		"Options:\n" &
-		"  --app <dir>      Application directory (default: demo/ext/esp)\n" &
+		"  --app <dir>      Application directory (default: demo/ext/esp/simple-server)\n" &
 		"  --server <file>  Entry server script (default: <app>/server.ex)\n" &
 		"  --pages <dir>    .esp pages directory (default: <app>/pages)\n" &
 		"  --public <dir>   Static public directory for ESP1 overlay (default: <app>/public)\n" &
@@ -133,7 +133,7 @@ procedure main()
 	end while
 
 	if length(app_dir) = 0 then
-		app_dir = "demo/ext/esp"
+		app_dir = "demo/ext/esp/simple-server"
 	end if
 	app_dir = norm_slashes(app_dir)
 	while length(app_dir) > 1 and app_dir[$] = '/' do

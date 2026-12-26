@@ -14,7 +14,7 @@ procedure demo_crash_route()
 end procedure
 
 -- Helper used only by this demo so `eui server.ex` works from any working directory
--- (inside demo/ext/esp/, from another folder, or from the repository root).
+-- (inside simple-server/, from another folder, or from the repository root).
 -- In your own project you do NOT need this function — just set:
 --   map:put(cfg, "pages_dir", "pages")
 --   map:put(cfg, "static_dir", "public")
@@ -29,8 +29,8 @@ function find_demo_dir()
 			return script_dir & "/"
 		end if
 	end if
-	if filesys:file_exists("demo/ext/esp/pages") then
-		return "demo/ext/esp/"
+	if filesys:file_exists("demo/ext/esp/simple-server/pages") then
+		return "demo/ext/esp/simple-server/"
 	end if
 	return ""
 end function

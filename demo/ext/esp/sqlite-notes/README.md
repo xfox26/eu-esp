@@ -15,14 +15,14 @@ A minimal CRUD web app combining **`eu-esp`** (HTTP/1.1 multi-thread server) and
 From a **Threaded Euphoria Bundle** installation (both `ext/esp` and `ext/sqlite` already installed):
 
 ```bash
-cd demo/ext/esp/sqlite_notes
+cd demo/ext/esp/sqlite-notes
 eui server.ex --port 8080
 ```
 
 From local source clones:
 
 ```bash
-eui -i include -i /path/to/eu-sqlite/include demo/ext/esp/sqlite_notes/server.ex --port 8080 --db tmp/notes.db
+eui -i include -i /path/to/eu-sqlite/include demo/ext/esp/sqlite-notes/server.ex --port 8080 --db tmp/notes.db
 ```
 
 ## CLI Flags

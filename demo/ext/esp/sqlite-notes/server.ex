@@ -1,11 +1,11 @@
 -- ESP + eu-sqlite Notes Demo (Zero-ifdef, SQLite WAL, parameterized SQL, XSS-safe)
 --
 -- In a Threaded Euphoria Bundle install:
---   cd demo/ext/esp/sqlite_notes
+--   cd demo/ext/esp/sqlite-notes
 --   eui server.ex --port 8080
 --
 -- From source clones (without Bundle):
---   eui -i include -i /path/to/eu-sqlite/include demo/ext/esp/sqlite_notes/server.ex --port 8080
+--   eui -i include -i /path/to/eu-sqlite/include demo/ext/esp/sqlite-notes/server.ex --port 8080
 
 include std/map.e
 include std/convert.e
@@ -259,8 +259,8 @@ procedure main()
 		sequence script_dir = filesys:dirname(args[2])
 		if length(script_dir) > 0 and filesys:file_exists(script_dir & "/public") then
 			static_dir = script_dir & "/public"
-		elsif filesys:file_exists("demo/ext/esp/sqlite_notes/public") then
-			static_dir = "demo/ext/esp/sqlite_notes/public"
+		elsif filesys:file_exists("demo/ext/esp/sqlite-notes/public") then
+			static_dir = "demo/ext/esp/sqlite-notes/public"
 		end if
 	end if
 
