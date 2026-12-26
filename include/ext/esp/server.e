@@ -1063,6 +1063,106 @@ function hex_decode_bytes(sequence s)
 	return out
 end function
 
+-- Map a line number in a transpiled `.e` file back to `{1, esp_file, esp_line}`
+-- using `-- @esp:<file>:<line>` markers emitted by `esp/compiler.e`.
+function map_generated_line_to_esp(sequence cache_e, integer target_line)
+	object raw = io:read_file(cache_e, io:BINARY_MODE)
+	if atom(raw) or target_line < 1 then
+		return {0, "", 0}
+	end if
+
+	sequence cur_file = ""
+	integer cur_esp_line = 0
+	integer line_no = 1
+	integer n = length(raw)
+	integer i = 1
+	integer since_marker = 0
+
+	while i <= n and line_no <= target_line do
+		integer nl = find('\n', raw, i)
+		sequence ln = ""
+		if nl > 0 then
+			ln = raw[i .. nl - 1]
+			i = nl + 1
+		else
+			ln = raw[i .. $]
+			i = n + 1
+		end if
+		if length(ln) > 0 and ln[$] = '\r' then
+			ln = ln[1 .. $ - 1]
+		end if
+
+		sequence trimmed = text:trim(ln)
+		if match("-- @esp:", trimmed) = 1 then
+			sequence meta = trimmed[9 .. $]
+			if match("begin-include:", meta) != 1 and match("end-include:", meta) != 1 then
+				-- Use last ':' so Windows drive letters (C:/...) are preserved intact
+				integer last_colon = 0
+				for k = length(meta) to 1 by -1 do
+					if meta[k] = ':' then
+						last_colon = k
+						exit
+					end if
+				end for
+				if last_colon > 1 and last_colon < length(meta) then
+					integer parsed_ln = parse_nonneg_int(meta[last_colon + 1 .. $])
+					if parsed_ln > 0 then
+						cur_file = meta[1 .. last_colon - 1]
+						cur_esp_line = parsed_ln
+						since_marker = -1
+					end if
+				end if
+			end if
+		elsif length(cur_file) > 0 then
+			since_marker += 1
+		end if
+
+		line_no += 1
+	end while
+
+	if length(cur_file) > 0 and cur_esp_line > 0 then
+		if since_marker < 0 then
+			since_marker = 0
+		end if
+		return {1, cur_file, cur_esp_line + since_marker}
+	end if
+	return {0, "", 0}
+end function
+
+-- Prepend original `.esp` file:line location when a subprocess error references `cache_e`.
+function translate_esp_error(sequence detail, sequence cache_e)
+	sequence base_name = filesys:filename(cache_e)
+	sequence hay = detail
+	sequence needle = base_name & ":"
+	ifdef WINDOWS then
+		hay = text:lower(hay)
+		needle = text:lower(needle)
+	end ifdef
+
+	integer pos = match(needle, hay)
+	if pos = 0 then
+		return detail
+	end if
+	integer num_start = pos + length(needle)
+	integer num_end = num_start - 1
+	while num_end + 1 <= length(detail) and detail[num_end + 1] >= '0' and detail[num_end + 1] <= '9' do
+		num_end += 1
+	end while
+	if num_end < num_start then
+		return detail
+	end if
+
+	integer gen_line = parse_nonneg_int(detail[num_start .. num_end])
+	sequence mapped = map_generated_line_to_esp(cache_e, gen_line)
+	if mapped[1] = 1 then
+		sequence header = sprintf("ESP Error at %s:%d (mapped from %s:%d)\n\n", {
+			mapped[2], mapped[3], base_name, gen_line
+		})
+		return header & detail
+	end if
+	return detail
+end function
+
 function dispatch_dev_esp(sockets:socket sock, map:map req, sequence esp_path)
 	sequence comp = ensure_dev_compiled(esp_path)
 	if comp[1] = 0 then
@@ -1218,7 +1318,14 @@ function dispatch_dev_esp(sockets:socket sock, map:map req, sequence esp_path)
 	end if
 	if length(detail) = 0 then
 		detail = sprintf("ESP_DEV subprocess failed with exit code %d", rc)
+	else
+		detail = translate_esp_error(detail, cache_e)
 	end if
+	printf(2, "[ESP 500] %s %s -> %s\n", {
+		map:get(req, "method", "GET"),
+		map:get(req, "path", "/"),
+		detail
+	})
 	sequence body500 = "<!DOCTYPE html><html><head><title>500 ESP Runtime Error</title></head>" &
 		"<body><h1>500 ESP Runtime Error</h1><pre>" & html_escape(detail) & "</pre></body></html>"
 	send_simple_response(sock, 500, body500, "text/html; charset=utf-8")

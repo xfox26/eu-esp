@@ -367,6 +367,14 @@ sequence d4 = http_request(DEV_PORT,
 	"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
 test_equal("DEV broken .esp returns 500", 500, d4[1])
 
+-- Inject syntax error inside transpiled Euphoria expression -> verify .esp source mapping
+io:write_file(base & "/pages/index.esp", "<h1>Line 1</h1>\n<p>Line 2</p>\n<%= 1 + ) %>", io:BINARY_MODE)
+sequence d4b = http_request(DEV_PORT,
+	"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+test_equal("DEV eui syntax error returns 500", 500, d4b[1])
+test_true("DEV eui error maps back to index.esp:3",
+	match("ESP Error at " & base & "/pages/index.esp:3", d4b[3]) > 0)
+
 io:write_file(base & "/pages/index.esp", "RECOVERED", io:BINARY_MODE)
 sequence d5 = http_request(DEV_PORT,
 	"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
