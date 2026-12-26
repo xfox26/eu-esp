@@ -847,6 +847,11 @@ function dispatch_in_process(sockets:socket sock, map:map req, integer handler_r
 		return 1
 	end if
 
+	printf(2, "[ESP 500] %s %s -> %s\n", {
+		map:get(req, "method", "GET"),
+		map:get(req, "path", "/"),
+		tr[2]
+	})
 	sequence err_msg = html_escape(tr[2])
 	sequence body = "<!DOCTYPE html><html><head><title>500 Internal Server Error</title></head>" &
 		"<body><h1>500 Internal Server Error</h1><pre>" & err_msg & "</pre></body></html>"
@@ -1146,8 +1151,7 @@ function dispatch_dev_esp(sockets:socket sock, map:map req, sequence esp_path)
 		"    esp_session_export_current(),\n" &
 		"    esp_app_export_all()\n" &
 		"}\n" &
-		"io:write_file(\"" & res_file & "\", serialize:serialize(pkt), io:BINARY_MODE)\n" &
-		"puts(1, \"" & DEV_RESULT_MARKER & "\" & to_hex(serialize:serialize(pkt)) & \"\\n\")\n"
+		"io:write_file(\"" & res_file & "\", serialize:serialize(pkt), io:BINARY_MODE)\n"
 
 	io:write_file(run_file, runner, io:BINARY_MODE)
 
