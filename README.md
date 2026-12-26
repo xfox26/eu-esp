@@ -7,8 +7,9 @@ Multi-thread HTTP/1.1 server and classic-ASP-style `.esp` dynamic page engine fo
 - Multi-thread HTTP/1.1 server (`accept` loop + buffered channel + native OS worker pool via `std/thread.e`)
 - `.esp` template preprocessor (`<% %>`, `<%= %>` with XSS escaping, `<%== %>`, `<%@ include %>` with circular include detection)
 - Safe `multipart/form-data` uploads with `max_upload_bytes`, `esp_safe_filename()`, and automatic temp file cleanup
-- `ESP_DEV` hot-reload via isolated `eui` subprocess (invalidates on page or include changes)
+- `ESP_DEV` hot-reload via isolated `eui` subprocess (`std/process.e:process_run()`) with `.esp` source-line error mapping
 - `ESP_PROD` in-process worker pool with per-request crash isolation (`std/try.e` / `THREAD_CRASH_ISOLATE`)
+- Automatic mode selection & zero-`ifdef` bundling (`esp_create()` defaults to `ESP_DEV` under `eui`, and auto-switches to `ESP_PROD` + registers compiled `.esp` routes when built with `tools/esp_build.ex`)
 - Portable single-file executable packaging with `"ESP1"` binary overlay (`tools/esp_build.ex`)
 - Static file serving with MIME detection, path traversal protection, and `ETag` / `304 Not Modified`
 

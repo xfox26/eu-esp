@@ -544,7 +544,8 @@ end function
 
 --**
 -- Transpile all non-partial `.esp` pages under `pages_dir` into `out_dir` and
--- generate `out_dir/routes_gen.e` exporting `esp_register_embedded_pages(integer srv)`.
+-- generate `out_dir/routes_gen.e` exporting `esp_get_embedded_routes()`
+-- (automatically loaded and registered by `esp_create()` under `-D ESP_PROD_BUNDLE`).
 -- Returns `1` on success, `0` on failure.
 public function esp_build_project(sequence pages_dir, sequence out_dir)
 	g_last_error = ""

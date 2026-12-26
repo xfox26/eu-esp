@@ -63,7 +63,7 @@ flowchart TD
 - [x] Tags: `<% code %>`, `<%= expr %>` (XSS-escaped), `<%== expr %>` (raw), `<%@ include "rel/path.esp" %>` (cycle detection)
 - [x] HTML literal escaping (`\`, `"`, `\r`, `\n`, `\t`, `\0`) and `-- @esp:<file>:<line>` markers
 - [x] String/comment-aware `%>` scanner inside Euphoria code tags
-- [x] `esp_transpile_source`, `esp_transpile_file`, `esp_get_includes`, `esp_build_project` (generating `routes_gen.e` with `esp_register_embedded_pages(srv)`)
+- [x] `esp_transpile_source`, `esp_transpile_file`, `esp_get_includes`, `esp_build_project` (generating `routes_gen.e` with `esp_get_embedded_routes()`)
 - [x] Verified via `tests/test_compiler.ex` (`eutest` + `euc` + subprocess runtime execution)
 
 ---
@@ -122,7 +122,7 @@ flowchart TD
 ## Block 8 — Demo Application (`demo/`)
 **Status:** `[x]` Done
 
-- [x] `demo/ext/esp/server.ex` (`ESP_DEV`, `ESP_PROD`, and `ESP_PROD_BUNDLE`)
+- [x] `demo/ext/esp/server.ex` (zero-`ifdef`, automatic `ESP_DEV`/`ESP_PROD` via `esp_create()`)
 - [x] `demo/ext/esp/pages/partials/header.esp` & `footer.esp`
 - [x] `demo/ext/esp/pages/index.esp` (XSS-escaped `?name=`, atomic `app_inc`, session)
 - [x] `demo/ext/esp/pages/upload.esp` (multipart upload to `./uploads/` via `esp_safe_filename`)

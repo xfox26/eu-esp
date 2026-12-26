@@ -1404,10 +1404,16 @@ end procedure
 --**
 -- Create a new ESP server instance configured by `config` (`std/map`).
 -- Supported keys: `"host"` (`"127.0.0.1"`), `"port"` (`8080`), `"workers"`
--- (`0` = `thread_cpu_count()`), `"mode"` (`ESP_DEV` or `ESP_PROD`),
+-- (`0` = `thread_cpu_count()`), `"mode"` (optional override: defaults automatically
+-- to `ESP_PROD` when compiled with `-D ESP_PROD_BUNDLE` and `ESP_DEV` otherwise),
 -- `"pages_dir"`, `"static_dir"`, `"max_body_bytes"`, `"max_upload_bytes"`
 -- (10 MiB), `"upload_tmp_dir"` (`"./tmp/uploads"`), `"cache_dir"` (`".esp_cache"`),
 -- `"eui_path"`.
+--
+-- When built with `tools/esp_build.ex` (`-D ESP_PROD_BUNDLE`), `esp_create()`
+-- automatically registers all compiled `.esp` routes from `routes_gen.e` so user
+-- code requires no `ifdef` blocks; explicit `esp_route()` calls made afterwards
+-- override any embedded page.
 public function esp_create(map:map config)
 	integer workers = map:get(config, "workers", 0)
 	if workers <= 0 then

@@ -57,8 +57,9 @@ sequenceDiagram
     else .esp page in ESP_DEV
         W->>W: Check mtime/size/hash of page + includes
         W->>W: Transpile to .esp_cache/ if changed
-        W->>W: Execute isolated `eui` subprocess
-        W->>W: Sync session/app + clean unsaved uploads
+        W->>W: Execute isolated `eui` subprocess (std/process.e)
+        W->>W: Read .res IPC file, map errors to .esp line, sync session/app
+        W->>W: Clean unsaved uploads
     else Static asset
         W->>W: Lookup in ESP1 overlay (shared_freeze/seek) or disk
         W->>W: Compare If-None-Match -> 304 or 200 + ETag
@@ -122,13 +123,20 @@ In Euphoria, a `std/map.e` handle is an **integer index** into `eumem:ram_space`
 
 ## 5. `ESP_DEV` vs `ESP_PROD` vs `ESP_PROD_BUNDLE`
 
-| Aspect | `ESP_DEV` | `ESP_PROD` | `ESP_PROD_BUNDLE` |
+Mode selection is **automatic** in `esp_create()`:
+- Running under `eui` (normal development) defaults to **`ESP_DEV`**.
+- Building with `tools/esp_build.ex` (`-D ESP_PROD_BUNDLE`) automatically switches `esp_create()` to **`ESP_PROD`** and registers every compiled route from `routes_gen.e` (`esp_get_embedded_routes()`). No `ifdef` blocks or manual `"mode"` flags are required in user `server.ex` code.
+- Explicit `map:put(cfg, "mode", ESP_PROD)` remains available as an optional override (for example, pure `esp_route()` REST APIs without `.esp` templates).
+- Explicit `esp_route()` calls made *after* `esp_create()` override any embedded `.esp` route for the same method and path.
+
+| Aspect | `ESP_DEV` (default) | `ESP_PROD` (override) | `ESP_PROD_BUNDLE` (via `esp_build.ex`) |
 | :--- | :--- | :--- | :--- |
-| `.esp` execution | Isolated `eui` subprocess on demand | In-process via `call_proc` + `try_call` | In-process (C-translated via `euc`) |
-| Hot-reload on edit | Instant (checks `mtime` + size + hash) | Requires restart/rebuild | Requires running `tools/esp_build.ex` |
+| `.esp` execution | Isolated `eui` subprocess (`std/process.e`) | Not scanned at runtime (`esp_route()` only) | In-process (C-translated via `euc`) |
+| Hot-reload on edit | Instant (checks `mtime` + size + hash) | Requires restart | Requires running `tools/esp_build.ex` |
+| Error mapping | Maps generated `.e` errors back to `.esp` line | `try_call()` HTTP `500` + console log | `try_call()` HTTP `500` + console log |
 | Static assets | Disk (`static_dir` / `esp_static`) | Disk or overlay | Embedded `"ESP1"` overlay |
-| Deployment | Source files + `eui` | Binary + asset folders | **Single executable file** |
-| Best for | Local development (instant refresh) | Production with external folders | Portable single-file production deploy |
+| Deployment | Source files + `eui` | Binary / script + asset folders | **Single executable file** |
+| Best for | Local development (instant refresh) | Pure `esp_route()` APIs | Portable single-file production deploy |
 
 ---
 
@@ -150,7 +158,7 @@ In Euphoria, a `std/map.e` handle is an **integer index** into `eumem:ram_space`
 
 When `tools/esp_build.ex` runs:
 1. `esp_build_project()` transpiles `pages/**/*.esp` into `build_gen/` (skipping `partials/` and `_*.esp`) and emits `build_gen/routes_gen.e`.
-2. `euc -D ESP_PROD_BUNDLE -i . -i build_gen -o <output> <server.ex>` compiles everything into one native executable.
+2. `euc -D ESP_PROD_BUNDLE -i include -i build_gen -o <output> <server.ex>` compiles everything into one native executable.
 3. `esp_overlay_pack()` appends all static assets to the end of that binary:
 
 ```text
