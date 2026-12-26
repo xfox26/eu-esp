@@ -191,9 +191,9 @@ procedure main()
 	sequence out_parent = filesys:dirname(out_exe)
 	if length(out_parent) > 0 then
 		ifdef WINDOWS then
-			for i = 1 to length(out_parent) do
-				if out_parent[i] = '/' then
-					out_parent[i] = '\\'
+			for j = 1 to length(out_parent) do
+				if out_parent[j] = '/' then
+					out_parent[j] = '\\'
 				end if
 			end for
 		end ifdef
