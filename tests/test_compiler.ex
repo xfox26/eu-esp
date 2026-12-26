@@ -139,10 +139,10 @@ sequence proj_out = base & "/proj_out"
 test_equal("esp_build_project succeeds", 1, esp_build_project(base & "/pages", proj_out))
 test_equal("routes_gen.e created", 1, filesys:file_exists(proj_out & "/routes_gen.e"))
 sequence rgen = io:read_file(proj_out & "/routes_gen.e", io:BINARY_MODE)
-test_true("routes_gen exports esp_register_embedded_pages",
-	match("public procedure esp_register_embedded_pages(integer srv)", rgen) > 0)
-test_true("routes_gen registers /", match("esp_route(srv, \"*\", \"/\", routine_id(\"esp_page_index\"))", rgen) > 0)
-test_true("routes_gen registers /upload", match("esp_route(srv, \"*\", \"/upload\", routine_id(\"esp_page_upload\"))", rgen) > 0)
+test_true("routes_gen exports esp_get_embedded_routes",
+	match("public function esp_get_embedded_routes()", rgen) > 0)
+test_true("routes_gen registers /", match("{\"*\", \"/\", routine_id(\"esp_page_index\")}", rgen) > 0)
+test_true("routes_gen registers /upload", match("{\"*\", \"/upload\", routine_id(\"esp_page_upload\")}", rgen) > 0)
 test_true("routes_gen skips partials/", match("partials", rgen) = 0)
 
 test_report()

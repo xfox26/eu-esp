@@ -61,6 +61,7 @@ constant S_DEV_CACHE_SV     = 20   -- shared_var holding dev compile cache list
 constant S_DEV_SEQ_SV       = 21   -- shared_var monotonic counter for dev temp files
 
 sequence g_servers = {}
+integer g_embedded_routes_rid = -1
 
 -- Per-worker read-only snapshot of active server config during esp_start()
 integer w_srv_mode = ESP_PROD
@@ -1416,7 +1417,11 @@ public function esp_create(map:map config)
 		end if
 	end if
 
-	integer mode = map:get(config, "mode", ESP_DEV)
+	integer default_mode = ESP_DEV
+	ifdef ESP_PROD_BUNDLE then
+		default_mode = ESP_PROD
+	end ifdef
+	integer mode = map:get(config, "mode", default_mode)
 	if mode != ESP_PROD then
 		mode = ESP_DEV
 	end if
@@ -1451,7 +1456,18 @@ public function esp_create(map:map config)
 	}
 
 	g_servers = append(g_servers, srv_rec)
-	return length(g_servers)
+	integer srv_id = length(g_servers)
+
+	-- Auto-register compiled .esp pages when built with tools/esp_build.ex (-D ESP_PROD_BUNDLE)
+	-- Explicit esp_route() calls made after esp_create() can override any embedded page.
+	if g_embedded_routes_rid >= 0 then
+		sequence embedded = call_func(g_embedded_routes_rid, {})
+		for i = 1 to length(embedded) do
+			esp_route(srv_id, embedded[i][1], embedded[i][2], embedded[i][3])
+		end for
+	end if
+
+	return srv_id
 end function
 
 --**
@@ -1610,3 +1626,8 @@ public procedure esp_start(integer srv)
 	chan_destroy(w_job_chan)
 	w_job_chan = 0
 end procedure
+
+ifdef ESP_PROD_BUNDLE then
+	include routes_gen.e
+	g_embedded_routes_rid = routine_id("esp_get_embedded_routes")
+end ifdef
