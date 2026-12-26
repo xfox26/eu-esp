@@ -106,6 +106,9 @@ jobs:
         run: |
           foreach ($t in @("tests/test_http.ex", "tests/test_compiler.ex", "tests/test_overlay.ex", "tests/test_multipart.ex")) {
             Write-Host "--- eui.exe: $t ---"
-            eui.exe -batch -d UNITTEST $t
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            eui.exe -batch -i . -d UNITTEST $t
+            if ($LASTEXITCODE -ne 0) {
+              if (Test-Path ex.err) { Get-Content ex.err -TotalCount 40 }
+              exit $LASTEXITCODE
+            }
           }
