@@ -45,6 +45,8 @@ tests/          # Unit and integration tests
 - Error isolation: `std/try.e` (`try_call` / `try_proc`) executes a routine inside an isolated OS worker thread under `THREAD_CRASH_ISOLATE`. In `euc` release builds, hardware traps (like unchecked div-by-zero) are omitted unless triggered via `crash()` or `euc -debug`.
 - Ensure Linux and Windows compatibility (path separators, sockets, newline handling).
 - Keep generated artifacts (`.esp_cache/`, `build_gen/`, `tmp/`, `uploads/`) out of Git.
+- Workaround: in `threaded_euphoria` `euc` release builds, `filesys:move_file(src, dest, 1)` (overwrite=1) segfaults inside `std/filesys.e:2435` (`temp_file(dest)` path); delete `dest` first and call `filesys:move_file(src, dest, 0)` with `copy_file`+`delete_file` fallback.
+- Known edge case to revisit in Bloco 10: `std/map.e` handles are integer indices into `eumem:ram_space` starting at 1, so `res_json(small_int)` can collide with a live map handle if `map:map(data)` is checked blindly.
 
 ## Git & Workflow Rules
 - Git identity: `Douglas Pereira <xfox26@gmail.com>`.

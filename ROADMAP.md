@@ -30,42 +30,43 @@ flowchart TD
     B6 --> B8["Bloco 8: Demo Completa (demo/)"]
     B7 --> B8
     B8 --> B9["Bloco 9: Validação Final Ponta a Ponta"]
+    B9 --> B10["Bloco 10: Suíte de Bugs, Edge Cases & Benchmark"]
 ```
 
 ---
 
 ## Bloco 0 — Fundamentos & Estrutura Base
-**Status:** `[x]` Concluído (preparação do repo)
+**Status:** `[x]` Concluído
 
 - [x] `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.gitignore`, `eu.cfg`, `LICENSE`, `README.md`
 - [x] Repositório Git `master` conectado a `https://github.com/xfox26/eu-esp`
-- [ ] Criar diretórios: `esp/`, `tools/`, `tests/`, `demo/pages/partials/`, `demo/public/css/`
+- [x] Criar diretórios: `esp/`, `tools/`, `tests/`, `demo/pages/partials/`, `demo/public/css/`
 
 ---
 
 ## Bloco 1 — Contexto HTTP, Response, Sessão, App & Utilitários (`esp/http.e`)
-**Status:** `[ ]` Pendente  
+**Status:** `[x]` Concluído (`eutest` + `euc` 100% PASS)
 **Objetivo:** Implementar toda a API de contexto por requisição/thread e funções utilitárias, isolada e testável sem sockets.
 
 ### Tarefas
-- [ ] Utilitários:
+- [x] Utilitários:
   - `html_escape(s)` (escapa `<`, `>`, `&`, `"`, `'`)
   - `url_encode(s)` e `url_decode(s)` (incluindo `+` → espaço e `%XX`)
-- [ ] Estrutura de contexto por requisição/thread (usando índice por `thread_self()` protegido por mutex ou equivalente seguro no `ESP_PROD` e contexto único no subprocesso `ESP_DEV`):
+- [x] Estrutura de contexto por requisição/thread (usando snapshot isolado por worker thread do `threaded_euphoria` + contexto único no subprocesso `ESP_DEV`):
   - Init / reset / teardown explícitos do contexto atual
-- [ ] **Request API:** `req_method()`, `req_path()`, `req_query(name, def="")`, `req_form(name, def="")`, `req_param(name, def="")`, `req_header(name, def="")`, `req_cookie(name, def="")`, `req_body()`, `req_ip()`
-- [ ] **Response API:** `res_write(data)`, `res_write_escaped(data)`, `res_writeln(data)`, `res_status(code)`, `res_header(name, value)`, `res_cookie(name, val, opts=0)`, `res_redirect(url, code=302)`, `res_json(data, code=200)`, `res_clear()`, `res_end()`
-- [ ] **Upload helpers (ligados ao contexto):** `req_has_file(field)`, `req_file(field)` (retorna `map` com `"filename"`, `"content_type"`, `"size"`, `"tmp_path"` ou `0`), `req_files(field)`, `req_file_bytes(file_info)`, `req_file_save(file_info, dest_path)`, `esp_safe_filename(raw_name)` (bloqueia `../`, barras `/`/`\`, NUL e caracteres inválidos)
-- [ ] **Estado compartilhado / Sessão:** `session_get(key, def=0)`, `session_set(key, val)`, `session_destroy()`, `app_get(key, def=0)`, `app_set(key, val)`, `app_inc(key, delta=1)` (atômico via `shared_add()`)
+- [x] **Request API:** `req_method()`, `req_path()`, `req_query(name, def="")`, `req_form(name, def="")`, `req_param(name, def="")`, `req_header(name, def="")`, `req_cookie(name, def="")`, `req_body()`, `req_ip()`
+- [x] **Response API:** `res_write(data)`, `res_write_escaped(data)`, `res_writeln(data)`, `res_status(code)`, `res_header(name, value)`, `res_cookie(name, val, opts=0)`, `res_redirect(url, code=302)`, `res_json(data, code=200)`, `res_clear()`, `res_end()`
+- [x] **Upload helpers (ligados ao contexto):** `req_has_file(field)`, `req_file(field)` (retorna `map` com `"filename"`, `"content_type"`, `"size"`, `"tmp_path"` ou `0`), `req_files(field)`, `req_file_bytes(file_info)`, `req_file_save(file_info, dest_path)`, `esp_safe_filename(raw_name)` (bloqueia `../`, barras `/`/`\`, NUL e caracteres inválidos)
+- [x] **Estado compartilhado / Sessão:** `session_get(key, def=0)`, `session_set(key, val)`, `session_destroy()`, `app_get(key, def=0)`, `app_set(key, val)`, `app_inc(key, delta=1)` (atômico via `shared_add()`)
 
 ### Critério de Teste (`tests/test_http.ex`)
-- [ ] `html_escape("<script>'\"&</script>")` neutraliza todos os 5 caracteres
-- [ ] `url_encode` / `url_decode` fazem round-trip com espaços, acentos UTF-8 e símbolos
-- [ ] `esp_safe_filename("../../etc/passwd")` e caminhos Windows `C:\foo\..\bar` são sanitizados/bloqueados
-- [ ] `res_write`, `res_write_escaped`, `res_status`, `res_header`, `res_redirect`, `res_json`, `res_clear`, `res_end` produzem o snapshot de resposta esperado
-- [ ] `app_inc` com múltiplas threads concorrentes (`std/thread.e`) soma o total exato sem perda
-- [ ] `session_set` / `session_get` / `session_destroy` isolam sessões distintas
-- [ ] Execução limpa com `/home/doug/threadEU/source/build-linux-x64/eui tests/test_http.ex`
+- [x] `html_escape("<script>'\"&</script>")` neutraliza todos os 5 caracteres
+- [x] `url_encode` / `url_decode` fazem round-trip com espaços, acentos UTF-8 e símbolos
+- [x] `esp_safe_filename("../../etc/passwd")` e caminhos Windows `C:\foo\..\bar` são sanitizados/bloqueados
+- [x] `res_write`, `res_write_escaped`, `res_status`, `res_header`, `res_redirect`, `res_json`, `res_clear`, `res_end` produzem o snapshot de resposta esperado
+- [x] `app_inc` com múltiplas threads concorrentes (`std/thread.e`) soma o total exato sem perda
+- [x] `session_set` / `session_get` / `session_destroy` isolam sessões distintas
+- [x] Execução limpa com `/home/doug/threadEU/source/build-linux-x64/eui` (`eutest`) e `euc` release
 
 ---
 
@@ -257,3 +258,48 @@ flowchart TD
 - [ ] `POST /upload` → multipart gravando em `./uploads/`
 - [ ] `GET /crash` → HTTP `500` seguido de `GET /` → HTTP `200`
 - [ ] Limpeza de diretórios temporários (`/tmp/esp_isolated_test`, `.esp_cache/`, `build_gen/`, `tmp/`) e `git status` limpo
+
+---
+
+## Bloco 10 — Suíte de Testes, Validações e Benchmark (Bugs, Edge Cases & Performance)
+**Status:** `[ ]` Pendente  
+**Objetivo:** Investigar proativamente bugs ocultos, casos de borda de protocolo/segurança/concorrência e gargalos ou regressões de performance antes de congelar a v1.
+
+### 1. Casos de Borda & Caça a Bugs (`tests/test_edge_cases.ex`)
+- [ ] **HTTP/1.1 & Parsing:**
+  - Request lines malformadas, métodos inválidos, URLs muito longas, headers duplicados / case-insensitive / vazios / com `:` no valor
+  - `Content-Length` ausente, inválido, `0`, ou maior que `max_body_bytes` (rejeição limpa com HTTP `413` / `400`)
+  - Payloads truncados e desconexão abrupta do cliente no meio do envio/recebimento
+  - Path traversal em rotas e arquivos estáticos (`/../../etc/passwd`, `%2e%2e%2f`, barras invertidas `\`, NUL bytes `%00`)
+  - Querystrings/forms com chaves repetidas, valores vazios, UTF-8 multibyte e `%XX` inválido
+- [ ] **Pré-processador `.esp`:**
+  - Arquivo vazio, apenas HTML, apenas código `<% %>`, tags não fechadas, `<%` / `%>` dentro de strings ou comentários Euphoria
+  - Includes circulares diretos (`a -> a`) e indiretos (`a -> b -> c -> a`), include inexistente e include fora do `pages_dir`
+  - Strings HTML com aspas simples, duplas, barras invertidas, `\r\n`, UTF-8 e sequências de escape
+- [ ] **Multipart & Uploads:**
+  - Boundary ausente, malformado, com aspas e com tamanho no limite exato
+  - Corpo exatamente igual a `max_upload_bytes` (aceita) vs `max_upload_bytes + 1` (rejeita sem deixar órfãos em `tmp/`)
+  - Arquivo de 0 bytes, filename vazio, filename só com `../`, colisão de nomes temporários sob upload concorrente
+  - Garantia de limpeza de `tmp_path` mesmo quando a rota dá `crash()`
+- [ ] **Overlay `"ESP1"`:**
+  - Pasta `public/` vazia, arquivos de 0 bytes, arquivos binários grandes (acima do limiar `shared_freeze()`), caracteres especiais em caminhos
+  - Arquivo corrompido / magic inválido / `index_size` inconsistente / `overlay_start_offset` fora do arquivo (falha graciosa sem crash)
+- [ ] **Concorrência, Sessão & Isolamento:**
+  - Tempestade de requisições misturando `GET /`, `POST /upload`, `GET /css/style.css` e `GET /crash` simultâneos
+  - Corrida na criação inicial de chaves de `app_inc` e `session_set` sob muitas threads
+  - Verificação de vazamento de contexto entre requisições consecutivas no mesmo worker (headers, cookies, status, body, uploads e `res_end`)
+  - Verificação de vazamento de memória/arquivos temporários e FDs abertos após milhares de requisições
+
+### 2. Benchmarks & Análise de Performance (`benchmarks/bench_esp.ex`)
+- [ ] **Micro-benchmarks:**
+  - `html_escape`, `url_encode`/`url_decode` e `esp_safe_filename` (MB/s e ops/s com payloads pequenos e grandes)
+  - Transpilação `.esp` → `.e` (`esp_transpile_file` em templates pequenos e com múltiplos includes)
+  - Parser `multipart/form-data` com arquivos de 1 KB, 100 KB e 1 MB
+  - Leitura de estáticos no overlay `"ESP1"`: `shared_freeze()` vs `seek` sob demanda
+- [ ] **Benchmarks de servidor (`ESP_PROD` compilado com `euc`):**
+  - Throughput (req/s) e latência (`p50`, `p95`, `p99`) com concorrência `1`, `4`, `8`, `16` e `32` clientes
+  - Comparação entre `workers = 1`, `workers = 2`, `workers = 4` e `workers = thread_cpu_count()`
+  - Rotas medidas: texto estático curto, página `.esp` dinâmica, `app_inc` sob alta contenção, estático no overlay (`200` e `304`), e rota sob `try_call`/`try_proc` (medindo o overhead de criar thread por requisição vs worker pool!)
+- [ ] **Relatório de achados:**
+  - Documentar em `benchmarks/RESULTS.md` (hardware, flags, números reais, gargalos identificados e correções aplicadas ou planejadas para v1.1)
+  - Garantir que qualquer bug descoberto ganhe um teste de regressão na suíte em `tests/`
