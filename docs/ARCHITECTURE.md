@@ -1,187 +1,187 @@
-# Arquitetura, Filosofia e Ciclo de Vida do `eu-esp`
+# `eu-esp` Architecture, Philosophy, and Lifecycle
 
-> Guia didático sobre como o **ESP (Euphoria Server Pages)** funciona por dentro, como ele explora o modelo de threads do **Threaded Euphoria** e por que cada decisão de design foi tomada.
-
----
-
-## 1. Filosofia do ESP
-
-O ESP nasceu com quatro princípios claros:
-
-1. **Simplicidade estilo ASP Clássico:** você mistura HTML e Euphoria em arquivos `.esp` com apenas quatro tags (`<% %>`, `<%= %>`, `<%== %>`, `<%@ include %>`) e uma API direta (`req_*`, `res_*`, `session_*`, `app_*`). Sem camadas artificiais, sem boilerplates.
-2. **Seguro por padrão:**
-   - `<%= expr %>` escapa HTML automaticamente contra XSS (`&`, `<`, `>`, `"`, `'`).
-   - `esp_safe_filename()` bloqueia path traversal (`../`, `\`), bytes NUL, caracteres inválidos e nomes reservados do Windows.
-   - Arquivos estáticos validam segmentos e `canonical_path()` contra fuga de diretório.
-   - Falhas fatais (`crash()`) numa rota são isoladas via `THREAD_CRASH_ISOLATE` e viram HTTP `500` sem derrubar o servidor.
-3. **Concorrência nativa real sem locks no caminho quente:** em `ESP_PROD`, cada requisição roda em threads OS nativas do `threaded_euphoria` (`std/thread.e`). O contexto de requisição/resposta é naturalmente isolado pelo snapshot por thread da VM.
-4. **Deploy em um único executável portátil:** o mesmo projeto que roda com hot-reload em `ESP_DEV` compila via `tools/esp_build.ex` em um **único binário** (`ESP_PROD_BUNDLE`) contendo servidor + páginas `.esp` traduzidas para C + estáticos CSS/JS/imagens no overlay binário `"ESP1"`.
+> A didactic guide explaining how **ESP (Euphoria Server Pages)** works under the hood, how it leverages **Threaded Euphoria**'s native multithreading model, and why each design decision was made.
 
 ---
 
-## 2. Anatomia do Projeto
+## 1. Philosophy
 
-| Arquivo | Papel |
+ESP is built around four core principles:
+
+1. **Classic-ASP simplicity:** Mix HTML and Euphoria inside `.esp` files using only four tags (`<% %>`, `<%= %>`, `<%== %>`, `<%@ include %>`) and one direct API (`req_*`, `res_*`, `session_*`, `app_*`). No artificial API layers or boilerplate.
+2. **Secure by default:**
+   - `<%= expr %>` automatically HTML-escapes output to prevent XSS (`&`, `<`, `>`, `"`, `'`).
+   - `esp_safe_filename()` strips path traversal (`../`, `\`), NUL bytes, invalid characters, and Windows reserved device names.
+   - Static file serving validates path segments and `canonical_path()` to prevent directory escapes.
+   - Fatal route errors (`crash()`) are isolated via `THREAD_CRASH_ISOLATE` and converted into HTTP `500` responses without taking down the server.
+3. **Lock-free hot path with native threads:** In `ESP_PROD`, requests run on native OS worker threads (`std/thread.e`). Per-request context is naturally isolated by the VM's per-thread snapshot.
+4. **Single portable executable deployment:** The same app that hot-reloads in `ESP_DEV` compiles via `tools/esp_build.ex` into a **single binary** (`ESP_PROD_BUNDLE`) containing the server, C-translated `.esp` pages, and static assets inside an `"ESP1"` binary overlay.
+
+---
+
+## 2. Repository Anatomy
+
+| File | Responsibility |
 | :--- | :--- |
-| `esp/server.e` | Loop `accept()` HTTP/1.1, canal bufferizado (`chan_create`), pool de workers, roteamento, middlewares, parser/serializador HTTP, estáticos (`ETag`/`304`), dispatch `ESP_DEV` e `ESP_PROD`. |
-| `esp/http.e` | API de contexto por requisição/thread (`req_*`, `res_*`, `session_*`, `app_*`, uploads, `html_escape`, `url_encode`, `url_decode`, `esp_safe_filename`). |
-| `esp/multipart.e` | Parser seguro de `multipart/form-data` com `max_upload_bytes`, gravação em `upload_tmp_dir` com nomes únicos e limpeza automática. |
-| `esp/compiler.e` | Pré-processador `.esp` → `.e` (com marcadores `-- @esp:<arquivo>:<linha>` e anti-ciclo em `<%@ include %>`) e gerador de `routes_gen.e`. |
-| `esp/overlay.e` | Empacotador e leitor do overlay binário `"ESP1"` anexado ao fim do executável compilado pelo `euc`, com cache `shared_freeze()` *lock-free* para arquivos pequenos e `seek` sob demanda para grandes. |
-| `tools/esp_build.ex` | CLI de build que transpila páginas, chama `euc -D ESP_PROD_BUNDLE` e anexa o overlay `"ESP1"`. |
+| `esp/server.e` | HTTP/1.1 `accept()` loop, buffered channel (`chan_create`), worker pool, routing, middleware, request/response parsing and serialization, static files (`ETag`/`304`), `ESP_DEV` and `ESP_PROD` dispatch. |
+| `esp/http.e` | Per-thread/request API (`req_*`, `res_*`, `session_*`, `app_*`, uploads, `html_escape`, `url_encode`, `url_decode`, `esp_safe_filename`). |
+| `esp/multipart.e` | Safe `multipart/form-data` parser enforcing `max_upload_bytes`, writing unique temp files in `upload_tmp_dir`, and cleaning up unsaved uploads. |
+| `esp/compiler.e` | `.esp` → `.e` preprocessor (with `-- @esp:<file>:<line>` markers and circular `<%@ include %>` detection) and `routes_gen.e` generator. |
+| `esp/overlay.e` | `"ESP1"` binary overlay packager and runtime reader with lock-free `shared_freeze()` caching for small assets and on-demand `seek` reads for large ones. |
+| `tools/esp_build.ex` | CLI builder that transpiles pages, invokes `euc -D ESP_PROD_BUNDLE`, and appends the `"ESP1"` overlay. |
 
 ---
 
-## 3. Ciclo de Vida de uma Requisição (Passo a Passo)
+## 3. Request Lifecycle (Step by Step)
 
 ```mermaid
 sequenceDiagram
-    participant C as Cliente HTTP
+    participant C as HTTP Client
     participant A as Accept Thread (esp_start)
-    participant Q as Canal Bufferizado (chan)
+    participant Q as Buffered Channel (chan)
     participant W as Worker Thread (std/thread)
-    participant T as Thread Isolada (try_call)
+    participant T as Isolated Thread (try_call)
     participant S as Shared State (smap / shared_var)
 
-    C->>A: Conexão TCP
+    C->>A: TCP Connection
     A->>A: select(100ms) + accept()
     A->>Q: chan_send({client_sock, client_ip})
     Q->>W: chan_recv()
     W->>W: read_http_request() (headers, query, form, multipart)
-    alt Rota explícita ou compilada (ESP_PROD_BUNDLE)
+    alt Explicit or compiled route (ESP_PROD_BUNDLE)
         W->>T: try_call(run_isolated_dispatch)
-        T->>T: Middlewares + Handler (ctx_* privado via snapshot)
-        T->>S: app_inc / app_set / session_set (opcional)
-        T-->>W: {TRY_OK, {status, headers, cookies, body}} ou {TRY_ERROR, msg}
+        T->>T: Middlewares + Handler (private ctx_* snapshot)
+        T->>S: app_inc / app_set / session_set (optional)
+        T-->>W: {TRY_OK, {status, headers, cookies, body}} or {TRY_ERROR, msg}
         W->>W: esp_ctx_cleanup_uploads()
-    else Página .esp em ESP_DEV
-        W->>W: Verifica mtime/size/hash da página + includes
-        W->>W: Transpila para .esp_cache/ se mudou
-        W->>W: Executa subprocesso isolado `eui`
-        W->>W: Sincroniza sessão/app + limpa uploads não salvos
-    else Arquivo estático
-        W->>W: Busca no overlay ESP1 (shared_freeze/seek) ou disco
-        W->>W: Compara If-None-Match -> 304 ou 200 + ETag
+    else .esp page in ESP_DEV
+        W->>W: Check mtime/size/hash of page + includes
+        W->>W: Transpile to .esp_cache/ if changed
+        W->>W: Execute isolated `eui` subprocess
+        W->>W: Sync session/app + clean unsaved uploads
+    else Static asset
+        W->>W: Lookup in ESP1 overlay (shared_freeze/seek) or disk
+        W->>W: Compare If-None-Match -> 304 or 200 + ETag
     end
     W->>C: serialize_response() + send_all() + close()
 ```
 
-### Etapas detalhadas
+### Detailed Stages
 
-1. **Inicialização (`esp_start`):**
-   - Configura política de crash como `THREAD_CRASH_ISOLATE`.
-   - Se compilado com `-D ESP_PROD_BUNDLE` (ou se detectar o magic `"ESP1"` nos últimos 16 bytes do próprio executável), carrega o índice do overlay e congela os arquivos menores com `shared_freeze()`.
-   - Abre o socket TCP (`AF_INET`, `SOCK_STREAM`, `SO_REUSEADDR`), faz `bind()` e `listen(128)`.
-   - Copia a configuração do servidor para variáveis `w_*` **antes** de criar os workers (para que cada thread herde uma cópia pronta).
-   - Cria o canal bufferizado (`num_workers * 16 + 32`) e inicia o pool de threads OS nativas.
-2. **Aceitação e distribuição:**
-   - A thread principal usa `sockets:select()` com timeout de `100ms` para poder reagir rapidamente ao `esp_stop(srv)`.
-   - Cada conexão aceita é enviada como `{client_sock, client_ip}` pelo canal.
-3. **Leitura e parsing (`read_http_request`):**
-   - Lê headers até `\r\n\r\n` (ou `\n\n`), limitando a `64 KiB` (HTTP `431`).
-   - Valida a request line (`METHOD TARGET HTTP/1.x`), separa `path` e `querystring`, decodifica `%XX` e normaliza headers para *lowercase*.
-   - Lê `Content-Length` respeitando `max_body_bytes` (HTTP `413`).
-   - Se `application/x-www-form-urlencoded`, preenche `form`.
-   - Se `multipart/form-data`, delega para `esp_parse_multipart()`, gravando arquivos em `upload_tmp_dir` com nomes únicos e sanitizando `filename`.
-4. **Resolução (ordem de prioridade):**
-   1. Rotas registradas (`esp_route` ou `routes_gen.e`): prioridade `método exato + rota exata` → `"*" + rota exata` → `método exato + :param` → `"*" + :param`.
-   2. Páginas `.esp` sob `pages_dir` (somente em `ESP_DEV`, bloqueando `partials/`, `_*.esp` e `..`).
-   3. Estáticos: primeiro overlay `"ESP1"` em memória/executável; depois mounts `esp_static()` e `static_dir`.
+1. **Startup (`esp_start`):**
+   - Sets crash policy to `THREAD_CRASH_ISOLATE`.
+   - When compiled with `-D ESP_PROD_BUNDLE` (or when an `"ESP1"` footer is detected in `command_line()[1]`), loads the overlay index and freezes small assets with `shared_freeze()`.
+   - Opens a TCP socket (`AF_INET`, `SOCK_STREAM`, `SO_REUSEADDR`), calls `bind()` and `listen(128)`.
+   - Copies server config into `w_*` module variables **before** spawning workers so every thread inherits a ready-to-use snapshot.
+   - Creates the buffered channel (`num_workers * 16 + 32`) and starts the native OS worker pool.
+2. **Accept & dispatch:**
+   - The accept loop uses `sockets:select()` with a `100ms` timeout so `esp_stop(srv)` wakes it promptly.
+   - Each accepted connection is queued as `{client_sock, client_ip}` on the channel.
+3. **Reading & parsing (`read_http_request`):**
+   - Reads headers until `\r\n\r\n` (or `\n\n`), capping headers at `64 KiB` (HTTP `431`).
+   - Validates the request line (`METHOD TARGET HTTP/1.x`), splits path and query string, decodes `%XX`, and lowercases header names.
+   - Reads `Content-Length` enforcing `max_body_bytes` (HTTP `413`).
+   - Parses `application/x-www-form-urlencoded` into `form`.
+   - Delegates `multipart/form-data` to `esp_parse_multipart()`, storing uploaded files under `upload_tmp_dir` with sanitized filenames.
+4. **Resolution priority:**
+   1. Registered routes (`esp_route` or `routes_gen.e`): `exact method + exact path` → `"*" + exact path` → `exact method + :param` → `"*" + :param`.
+   2. `.esp` pages under `pages_dir` (in `ESP_DEV` only; blocks `partials/`, `_*.esp`, and `..`).
+   3. Static assets: `"ESP1"` overlay first, then explicit `esp_static()` mounts and `static_dir`.
    4. `404 Not Found`.
-5. **Execução e limpeza:**
-   - Em `ESP_PROD`, middlewares e handler rodam dentro de `try_call()`.
-   - Mesmo se a rota chamar `crash()`, `esp_ctx_cleanup_uploads()` remove qualquer arquivo temporário que não tenha sido movido via `req_file_save()`.
-   - A resposta é serializada (`Content-Length`, `Content-Type`, `Set-Cookie`, `Connection: close`) e enviada com `send_all()` em loop (garantindo entrega completa mesmo em escritas parciais).
-6. **Encerramento gracioso (`esp_stop`):**
-   - Sinaliza `stop_sv` (`shared_set`), fecha o socket de escuta, fecha o canal (`chan_close`), aguarda todos os workers terminarem (`thread_join`) e destrói o canal (`chan_destroy`).
+5. **Execution & cleanup:**
+   - In `ESP_PROD`, middlewares and the route handler execute inside `try_call()`.
+   - Even if the handler calls `crash()`, `esp_ctx_cleanup_uploads()` deletes every temp upload not moved by `req_file_save()`.
+   - Responses are serialized (`Content-Length`, `Content-Type`, `Set-Cookie`, `Connection: close`) and transmitted with a looped `send_all()` to handle partial TCP writes.
+6. **Graceful shutdown (`esp_stop`):**
+   - Sets `stop_sv` (`shared_set`), closes the listening socket, closes the channel (`chan_close`), joins all worker threads (`thread_join`), and destroys the channel (`chan_destroy`).
 
 ---
 
-## 4. Como o ESP Usa Threads (e Evita Bugs Clássicos)
+## 4. Threading Model & Fault Isolation
 
-No **Threaded Euphoria**, cada thread criada por `thread_create()` recebe um **snapshot isolado** de todas as variáveis globais e de módulo da thread criadora — mas **handles criados em C** (`shared_create`, `mutex_create`, `chan_create`, `shared_freeze`, `smap_create`) continuam compartilhados entre todas as threads.
+In **Threaded Euphoria**, every thread created by `thread_create()` receives an **isolated snapshot** of all global and module-level variables from its parent thread — while **C-level handles** (`shared_create`, `mutex_create`, `chan_create`, `shared_freeze`, `smap_create`) are shared across all threads.
 
-O ESP transforma essa característica em vantagem:
+ESP turns this into a clean concurrency architecture:
 
-| Recurso | Onde vive | Precisa de lock? | Por quê |
+| State | Storage | Locking Needed? | Why |
 | :--- | :--- | :---: | :--- |
-| `ctx_method`, `ctx_path`, `ctx_query`, `ctx_res_body`, etc. | Variáveis de módulo (snapshot por thread) | **Não** | Cada worker e cada `try_call()` têm sua própria cópia; `esp_ctx_reset()` limpa e reutiliza os mapas entre requisições. |
-| Assets pequenos do overlay `"ESP1"` | `shared_freeze()` | **Não** | Memória imutável compartilhada (*lock-free*) entre todas as threads. |
-| Assets grandes do overlay `"ESP1"` | Disco (`open` + `seek` + `get_bytes`) | **Não** | Cada leitura abre seu próprio descriptor local; zero disputa de offset. |
-| `app_inc(key, delta)` | `shared_var` (`shared_add()`) | **Atômico** | Usa `shared_add()` diretamente após a criação inicial protegida por `g_app_init_mtx` (*double-checked locking*). |
-| `app_get` / `app_set` | `std/sync/map.e` (16 shards) | **Sharded** | Contenção mínima mesmo com muitas threads simultâneas. |
-| `session_*` | `std/sync/map.e` + `g_session_mtx` | **Sim (curto)** | Serializa `read-modify-write` quando duas requisições da **mesma** sessão chegam juntas. |
+| `ctx_method`, `ctx_path`, `ctx_query`, `ctx_res_body`, etc. | Module variables (per-thread snapshot) | **No** | Each worker and each `try_call()` owns a private copy; `esp_ctx_reset()` clears and reuses maps across requests. |
+| Small `"ESP1"` overlay assets | `shared_freeze()` | **No** | Immutable shared memory (*lock-free*) across all workers. |
+| Large `"ESP1"` overlay assets | Disk (`open` + `seek` + `get_bytes`) | **No** | Each read opens its own file descriptor; zero offset contention. |
+| `app_inc(key, delta)` | `shared_var` (`shared_add()`) | **Atomic** | Calls `shared_add()` directly after double-checked first-time creation under `g_app_init_mtx`. |
+| `app_get` / `app_set` | `std/sync/map.e` (16 shards) | **Sharded** | Low contention across concurrent workers. |
+| `session_*` | `std/sync/map.e` + `g_session_mtx` | **Short mutex** | Serializes read-modify-write when two concurrent requests share the **same** `ESP_SID`. |
 
-### Regra de ouro cross-thread (`std/map.e`)
+### Cross-Thread Rule for `std/map.e`
 
-Em Euphoria, um `std/map.e` é apenas um **inteiro** indexando `eumem:ram_space`, que é local por thread. Por isso, **o ESP nunca retorna handles `std/map` através de `try_call()` ou `chan_send()`**:
-- `run_isolated_dispatch()` retorna uma sequence simples `{status, headers, cookies, body, session_snap}`.
-- `g_sessions` armazena listas planas `{{chave, valor}, ...}`, nunca handles `map`.
+In Euphoria, a `std/map.e` handle is an **integer index** into `eumem:ram_space`, which is thread-local. Because of that, **ESP never passes or returns `std/map` handles across `try_call()` or `chan_send()`**:
+- `run_isolated_dispatch()` returns a plain sequence `{status, headers, cookies, body, session_snap}`.
+- `g_sessions` stores plain `{{key, value}, ...}` association lists rather than `map` handles.
 
 ---
 
 ## 5. `ESP_DEV` vs `ESP_PROD` vs `ESP_PROD_BUNDLE`
 
-| Aspecto | `ESP_DEV` | `ESP_PROD` | `ESP_PROD_BUNDLE` |
+| Aspect | `ESP_DEV` | `ESP_PROD` | `ESP_PROD_BUNDLE` |
 | :--- | :--- | :--- | :--- |
-| Execução das páginas `.esp` | Subprocesso isolado `eui` sob demanda | Em processo via `call_proc` + `try_call` | Em processo (traduzidas para C pelo `euc`) |
-| Recarga ao editar `.esp` / include | Instantânea (valida `mtime` + tamanho + hash) | Requer reiniciar/recompilar | Requer rodar `tools/esp_build.ex` |
-| Arquivos estáticos | Disco (`static_dir` / `esp_static`) | Disco ou overlay | Overlay `"ESP1"` embutido no executável |
-| Deploy | Código-fonte + `eui` | Binário + pastas | **Apenas 1 arquivo executável** |
-| Uso ideal | Desenvolvimento local (F5 instantâneo) | Testes/serviço com pastas externas | Distribuição portátil em produção |
+| `.esp` execution | Isolated `eui` subprocess on demand | In-process via `call_proc` + `try_call` | In-process (C-translated via `euc`) |
+| Hot-reload on edit | Instant (checks `mtime` + size + hash) | Requires restart/rebuild | Requires running `tools/esp_build.ex` |
+| Static assets | Disk (`static_dir` / `esp_static`) | Disk or overlay | Embedded `"ESP1"` overlay |
+| Deployment | Source files + `eui` | Binary + asset folders | **Single executable file** |
+| Best for | Local development (instant refresh) | Production with external folders | Portable single-file production deploy |
 
 ---
 
-## 6. Como o Pré-processador `.esp` Funciona
+## 6. How the `.esp` Preprocessor Works
 
-`esp/compiler.e` converte cada página `.esp` em um módulo `.e` contendo uma procedure `public procedure esp_page_<slug>()`:
+`esp/compiler.e` converts each `.esp` page into a Euphoria module exporting `public procedure esp_page_<slug>()`:
 
-- HTML puro → `res_write("...")` com escape de `\`, `"`, `\r`, `\n`, `\t`, `\0`.
-- `<% codigo %>` → código Euphoria emitido diretamente.
-- `<%= expr %>` → `res_write_escaped(expr)` (proteção XSS).
-- `<%== expr %>` → `res_write(expr)` (HTML cru intencional).
-- `<%@ include "partials/header.esp" %>` → expansão estática em tempo de pré-processamento, rastreando a pilha por `canonical_path()` para bloquear ciclos (`a -> b -> a`).
-- O scanner de fechamento `%>` ignora strings (`"..."`, `'...'`, `` `...` ``) e comentários (`--`, `/* */`) Euphoria dentro das tags.
-- Marcadores `-- @esp:<arquivo>:<linha>` facilitam mapear erros do `.e` gerado de volta para a linha original do `.esp`.
+- Plain HTML → `res_write("...")` escaping `\`, `"`, `\r`, `\n`, `\t`, and `\0`.
+- `<% code %>` → raw Euphoria code emitted directly.
+- `<%= expr %>` → `res_write_escaped(expr)` (automatic XSS protection).
+- `<%== expr %>` → `res_write(expr)` (intentional raw HTML).
+- `<%@ include "partials/header.esp" %>` → static preprocessing-time expansion with cycle detection using `canonical_path()` (`a -> b -> a`).
+- The closing `%>` scanner skips Euphoria strings (`"..."`, `'...'`, `` `...` ``) and comments (`--`, `/* */`).
+- `-- @esp:<file>:<line>` markers map generated `.e` code back to original `.esp` lines.
 
 ---
 
-## 7. Anatomia do Overlay Binário `"ESP1"`
+## 7. Binary Overlay Layout (`"ESP1"`)
 
-Quando `tools/esp_build.ex` roda:
-1. `esp_build_project()` transpila `pages/**/*.esp` para `build_gen/` (pulando `partials/` e `_*.esp`) e gera `build_gen/routes_gen.e`.
-2. `euc -D ESP_PROD_BUNDLE -i . -i build_gen -o <saida> <server.ex>` compila tudo em um único binário nativo.
-3. `esp_overlay_pack()` anexa os estáticos ao final do arquivo executável:
+When `tools/esp_build.ex` runs:
+1. `esp_build_project()` transpiles `pages/**/*.esp` into `build_gen/` (skipping `partials/` and `_*.esp`) and emits `build_gen/routes_gen.e`.
+2. `euc -D ESP_PROD_BUNDLE -i . -i build_gen -o <output> <server.ex>` compiles everything into one native executable.
+3. `esp_overlay_pack()` appends all static assets to the end of that binary:
 
 ```text
 +--------------------------------------------------+
-| Executável nativo compilado pelo euc (ELF / PE)  |
+| Native executable generated by euc (ELF / PE)    |
 +--------------------------------------------------+  <-- overlay_start_offset
-| Conteúdo bruto concatenado de public/**/*        |
+| Concatenated raw contents of public/**/*         |
 +--------------------------------------------------+  <-- index_pos
-| Tabela de índice (LE):                           |
+| Serialized index table (little-endian):          |
 |   u32 count                                      |
-|   para cada arquivo:                             |
+|   for each file:                                 |
 |     u32 url_len + url_path                       |
 |     u64 rel_offset                               |
 |     u64 size                                     |
 |     u32 mime_len + mime_type                     |
 |     u32 etag_len + etag                          |
 +--------------------------------------------------+  <-- EOF - 16
-| Rodapé fixo de 16 bytes:                         |
+| Fixed 16-byte footer:                            |
 |   4 bytes : "ESP1" (magic)                       |
 |   8 bytes : overlay_start_offset (u64 LE)        |
 |   4 bytes : index_size (u32 LE)                  |
 +--------------------------------------------------+  <-- EOF
 ```
 
-O sistema operacional ignora bytes extras após o executável ELF/PE, e no `esp_start()` o ESP lê os últimos 16 bytes de `command_line()[1]`, valida `"ESP1"` e limites, carrega o índice em memória e entrega tudo sem precisar de nenhuma pasta externa.
+Operating systems ignore trailing bytes appended after ELF/PE binaries. At startup, `esp_start()` inspects the final 16 bytes of `command_line()[1]`, validates `"ESP1"` and bounds, loads the index into memory, and serves assets with zero external directories.
 
 ---
 
-## 8. Custo da Isolação (`try_call()`) e Filosofia de Performance
+## 8. Isolation Overhead (`try_call()`) & Performance Trade-offs
 
-Como `std/try.e:try_call()` cria uma thread OS curta por execução para garantir isolamento real de memória e `crash()`, existe um trade-off consciente:
-- **Prós:** crash numa rota nunca corrompe nem derruba o servidor; rollback natural de variáveis globais e de contexto; zero vazamento de estado parcial.
-- **Custo:** criar/destruir uma thread OS por requisição adiciona latência fixa (quantificada em [`benchmarks/RESULTS.md`](../benchmarks/RESULTS.md)).
-- **Estáticos (`200` e `304`)** não passam por `try_call()` — são servidos diretamente do pool de workers com `shared_freeze()`, atingindo o máximo de throughput.
+Because `std/try.e:try_call()` spawns a short-lived OS thread per call to guarantee true memory isolation and `crash()` rollback, there is a deliberate trade-off:
+- **Benefit:** A crashing route can never corrupt or bring down the server; all partial context/state changes roll back automatically.
+- **Cost:** Creating/joining an OS thread adds ~0.99 ms per dynamic request (see [`benchmarks/RESULTS.md`](../benchmarks/RESULTS.md)).
+- **Static assets (`200` and `304`)** bypass `try_call()` entirely and read directly from `shared_freeze()` in the worker pool, reaching **13,333 req/s** in local benchmarks.

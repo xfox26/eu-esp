@@ -26,20 +26,20 @@ Build a self-contained portable binary (`ESP_PROD_BUNDLE` + `"ESP1"` overlay):
 eui tools/esp_build.ex demo -o tmp/demo_esp
 ```
 
-Run tests:
+Run all tests (unit, integration, and edge cases):
 
 ```bash
-eutest -verbose tests/test_http.ex tests/test_compiler.ex tests/test_overlay.ex tests/test_multipart.ex tests/test_server.ex
+eutest -verbose tests/test_http.ex tests/test_compiler.ex tests/test_overlay.ex tests/test_multipart.ex tests/test_server.ex tests/test_edge_cases.ex
 ```
 
 ## Documentation
 
 - [Documentation Overview](docs/README.md)
-- [Architecture, Philosophy & Lifecycle (PT-BR)](docs/ARCHITECTURE.md)
+- [Architecture, Philosophy & Lifecycle](docs/ARCHITECTURE.md)
 - [API Reference](docs/API.md) — all 77 public routines and 4 constants in `esp/*.e`
 - [Benchmarks & Edge-Case Report](benchmarks/RESULTS.md)
 - [Roadmap](ROADMAP.md) — all v1 blocks completed (0–10)
-- [Specification](prompt_inicial.md) & [Conventions](AGENTS.md)
+- [Agent Conventions](AGENTS.md)
 
 ## License
 

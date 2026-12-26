@@ -3,12 +3,12 @@
 ## Project Overview
 - **Project:** **ESP (Euphoria Server Pages)** v1 for `threaded_euphoria` (Linux & Windows).
 - **Goal:** Multi-thread HTTP/1.1 server with classic-ASP-style `.esp` dynamic pages, `multipart/form-data` uploads, `ESP_DEV` hot-reload, `ESP_PROD` in-process worker pool, and single-file portable executable bundling via `"ESP1"` binary overlay appended to `euc` output.
-- **Specification:** See [prompt_inicial.md](prompt_inicial.md) for the full architecture, public API surface, and mandatory validation criteria.
+- **Documentation:** See [docs/README.md](docs/README.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/API.md](docs/API.md), and [ROADMAP.md](ROADMAP.md).
 - **License:** MIT (Douglas Pereira).
 
 ## Project-Specific Overrides (READ FIRST)
 These rules override the general ecosystem defaults for `eu-esp`:
-1. **No 2-layer API (simple/full):** `SPEC_API_STYLE.md`'s 2-layer progressive-disclosure API pattern does **not** apply to `eu-esp`. Expose one direct, clean public API matching `prompt_inicial.md` (`esp/server.e`, `esp/http.e`, `esp/multipart.e`, `esp/compiler.e`, `esp/overlay.e`).
+1. **No 2-layer API (simple/full):** `SPEC_API_STYLE.md`'s 2-layer progressive-disclosure API pattern does **not** apply to `eu-esp`. Expose one direct, clean public API (`esp/server.e`, `esp/http.e`, `esp/multipart.e`, `esp/compiler.e`, `esp/overlay.e`).
 2. **No dummy return discards:** Threaded Euphoria supports calling functions without using their return value. Do **not** write `{} = func(...)`, `_ = func(...)`, or other discard workarounds.
 
 ## Shared Ecosystem Hub
@@ -50,4 +50,4 @@ tests/          # Unit and integration tests
 - Git identity: `Douglas Pereira <xfox26@gmail.com>`.
 - Remote: `https://github.com/xfox26/eu-esp`.
 - Default branch: `master`.
-- Before finishing implementation, run all mandatory validations from `prompt_inicial.md` (unit tests, `ESP_DEV` integration + hot-reload, and isolated `ESP_PROD` + `"ESP1"` overlay binary test in `/tmp/esp_isolated_test`).
+- Before finishing changes, run all unit/integration/edge-case tests (`eutest`), `ESP_DEV` hot-reload, and isolated `ESP_PROD_BUNDLE` binary validation.
