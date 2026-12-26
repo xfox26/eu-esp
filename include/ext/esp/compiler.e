@@ -29,6 +29,24 @@ function norm_slashes(sequence path)
 	return out
 end function
 
+function to_native_path(sequence path)
+	sequence out = path
+	ifdef WINDOWS then
+		for i = 1 to length(out) do
+			if out[i] = '/' then
+				out[i] = '\\'
+			end if
+		end for
+	elsedef
+		for i = 1 to length(out) do
+			if out[i] = '\\' then
+				out[i] = '/'
+			end if
+		end for
+	end ifdef
+	return out
+end function
+
 function canon_key(sequence path)
 	sequence cp = filesys:canonical_path(path)
 	if length(cp) = 0 then
@@ -495,7 +513,7 @@ public function esp_transpile_file(sequence esp_path, sequence out_e_path, seque
 		routine_name = "esp_page_" & make_slug(filesys:filename(esp_path))
 	end if
 
-	sequence parent = filesys:dirname(out_e_path)
+	sequence parent = to_native_path(filesys:dirname(out_e_path))
 	if length(parent) > 0 and not filesys:file_exists(parent) then
 		filesys:create_directory(parent, 448, 1)
 	end if
@@ -534,8 +552,9 @@ public function esp_build_project(sequence pages_dir, sequence out_dir)
 		g_last_error = "pages_dir not found: " & norm_slashes(pages_dir)
 		return 0
 	end if
-	if not filesys:file_exists(out_dir) then
-		filesys:create_directory(out_dir, 448, 1)
+	sequence native_out_dir = to_native_path(out_dir)
+	if not filesys:file_exists(native_out_dir) then
+		filesys:create_directory(native_out_dir, 448, 1)
 	end if
 
 	sequence all_files = sort_entries(collect_esp_files(pages_dir, ""))

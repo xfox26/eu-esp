@@ -32,6 +32,24 @@ function norm_slashes(sequence path)
 	return out
 end function
 
+function to_native_path(sequence path)
+	sequence out = path
+	ifdef WINDOWS then
+		for i = 1 to length(out) do
+			if out[i] = '/' then
+				out[i] = '\\'
+			end if
+		end for
+	elsedef
+		for i = 1 to length(out) do
+			if out[i] = '\\' then
+				out[i] = '/'
+			end if
+		end for
+	end ifdef
+	return out
+end function
+
 function make_error(sequence msg)
 	map:map res = map:new()
 	map:put(res, "ok", 0)
@@ -322,13 +340,14 @@ public function esp_parse_multipart(
 				end if
 
 				if not dir_ready then
-					if not filesys:file_exists(upload_tmp_dir) then
-						filesys:create_directory(upload_tmp_dir, 448, 1)
+					sequence native_dir = to_native_path(upload_tmp_dir)
+					if not filesys:file_exists(native_dir) then
+						filesys:create_directory(native_dir, 448, 1)
 					end if
 					dir_ready = 1
 				end if
 
-				sequence tmp_path = make_tmp_upload_path(upload_tmp_dir)
+				sequence tmp_path = to_native_path(make_tmp_upload_path(upload_tmp_dir))
 				integer wr = io:write_file(tmp_path, payload, io:BINARY_MODE)
 				if wr = -1 then
 					esp_multipart_cleanup_paths(tmp_paths)

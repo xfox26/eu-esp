@@ -93,6 +93,24 @@ function norm_slashes(sequence path)
 	return out
 end function
 
+function to_native_path(sequence path)
+	sequence out = path
+	ifdef WINDOWS then
+		for i = 1 to length(out) do
+			if out[i] = '/' then
+				out[i] = '\\'
+			end if
+		end for
+	elsedef
+		for i = 1 to length(out) do
+			if out[i] = '\\' then
+				out[i] = '/'
+			end if
+		end for
+	end ifdef
+	return out
+end function
+
 function normalize_url_prefix(sequence prefix)
 	sequence p = text:trim(norm_slashes(prefix))
 	if length(p) = 0 then
@@ -949,8 +967,9 @@ function ensure_dev_compiled(sequence esp_path)
 		end if
 	end for
 
-	if not filesys:file_exists(w_cache_dir) then
-		filesys:create_directory(w_cache_dir, 448, 1)
+	sequence native_cache = to_native_path(w_cache_dir)
+	if not filesys:file_exists(native_cache) then
+		filesys:create_directory(native_cache, 448, 1)
 	end if
 	sequence cache_e = norm_slashes(w_cache_dir) & "/dev_" & cache_slug(esp_path) & ".e"
 	sequence tr = esp_transpile_source(esp_path)

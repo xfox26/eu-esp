@@ -739,8 +739,17 @@ public function req_file_save(object file_info, sequence dest_path)
 	end if
 
 	sequence parent = filesys:pathname(dest_path)
-	if length(parent) > 0 and not filesys:file_exists(parent) then
-		filesys:create_directory(parent, 448, 1)
+	if length(parent) > 0 then
+		ifdef WINDOWS then
+			for i = 1 to length(parent) do
+				if parent[i] = '/' then
+					parent[i] = '\\'
+				end if
+			end for
+		end ifdef
+		if not filesys:file_exists(parent) then
+			filesys:create_directory(parent, 448, 1)
+		end if
 	end if
 
 	integer ok = filesys:move_file(tp, dest_path, 1)

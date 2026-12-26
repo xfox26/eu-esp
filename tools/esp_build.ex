@@ -177,8 +177,17 @@ procedure main()
 
 	-- Ensure output parent directory exists
 	sequence out_parent = filesys:dirname(out_exe)
-	if length(out_parent) > 0 and not filesys:file_exists(out_parent) then
-		filesys:create_directory(out_parent, 448, 1)
+	if length(out_parent) > 0 then
+		ifdef WINDOWS then
+			for i = 1 to length(out_parent) do
+				if out_parent[i] = '/' then
+					out_parent[i] = '\\'
+				end if
+			end for
+		end ifdef
+		if not filesys:file_exists(out_parent) then
+			filesys:create_directory(out_parent, 448, 1)
+		end if
 	end if
 
 	-- Step 1: Transpile .esp pages -> gen_dir/*.e + gen_dir/routes_gen.e
