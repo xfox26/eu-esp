@@ -5,7 +5,7 @@
 
 namespace esp_server
 
-include std/socket.e
+include std/net/socket.e
 include std/thread.e
 include std/try.e
 include std/error.e
@@ -427,11 +427,11 @@ end function
 -- Socket I/O helpers
 -- ============================================================================
 
-function send_all(sockets:socket sock, sequence data)
+function send_all(socket:socket sock, sequence data)
 	integer total = length(data)
 	integer sent_total = 0
 	while sent_total < total do
-		integer n = sockets:send(sock, data[sent_total + 1 .. $])
+		integer n = socket:send(sock, data[sent_total + 1 .. $])
 		if n <= 0 then
 			return 0
 		end if
@@ -440,18 +440,18 @@ function send_all(sockets:socket sock, sequence data)
 	return 1
 end function
 
-function recv_chunk(sockets:socket sock, integer timeout_sec)
-	sequence sel = sockets:select({sock}, {}, {sock}, timeout_sec, 0)
+function recv_chunk(socket:socket sock, integer timeout_sec)
+	sequence sel = socket:select({sock}, {}, {sock}, timeout_sec, 0)
 	if length(sel) = 0 then
 		return {-1, ""}
 	end if
-	if sel[1][sockets:SELECT_IS_ERROR] and not sel[1][sockets:SELECT_IS_READABLE] then
+	if sel[1][socket:SELECT_IS_ERROR] and not sel[1][socket:SELECT_IS_READABLE] then
 		return {0, ""}
 	end if
-	if not sel[1][sockets:SELECT_IS_READABLE] then
+	if not sel[1][socket:SELECT_IS_READABLE] then
 		return {-1, ""}
 	end if
-	object data = sockets:receive(sock)
+	object data = socket:receive(sock)
 	if atom(data) then
 		return {0, ""}
 	end if
@@ -509,14 +509,14 @@ function serialize_response(integer status, sequence headers, sequence cookies, 
 	return out
 end function
 
-procedure send_simple_response(sockets:socket sock, integer status, sequence body, sequence ctype = "text/plain; charset=utf-8")
+procedure send_simple_response(socket:socket sock, integer status, sequence body, sequence ctype = "text/plain; charset=utf-8")
 	sequence raw = serialize_response(status, {{"Content-Type", ctype}}, {}, body, 0)
 	send_all(sock, raw)
 end procedure
 
 -- Read and parse a full HTTP/1.1 request from `sock`.
 -- Returns `{ok, status_code, error_msg, req_map, tmp_paths}`.
-function read_http_request(sockets:socket sock, sequence client_ip, atom max_body_bytes, atom max_upload_bytes, sequence upload_tmp_dir)
+function read_http_request(socket:socket sock, sequence client_ip, atom max_body_bytes, atom max_upload_bytes, sequence upload_tmp_dir)
 	sequence buf = ""
 	integer sep_pos = 0
 	integer sep_len = 4
@@ -695,7 +695,7 @@ end function
 -- ============================================================================
 
 -- Returns `1` if request was handled as static asset, `0` otherwise.
-function try_serve_static(sockets:socket sock, map:map req)
+function try_serve_static(socket:socket sock, map:map req)
 	sequence method = map:get(req, "method", "GET")
 	if not equal(method, "GET") and not equal(method, "HEAD") then
 		return 0
@@ -834,7 +834,7 @@ function run_isolated_dispatch(sequence mw_rids, integer handler_rid)
 	}
 end function
 
-function dispatch_in_process(sockets:socket sock, map:map req, integer handler_rid, map:map route_params)
+function dispatch_in_process(socket:socket sock, map:map req, integer handler_rid, map:map route_params)
 	esp_ctx_set_request(req)
 	esp_ctx_set_route_params(route_params)
 
@@ -1165,7 +1165,7 @@ function translate_esp_error(sequence detail, sequence cache_e)
 	return detail
 end function
 
-function dispatch_dev_esp(sockets:socket sock, map:map req, sequence esp_path)
+function dispatch_dev_esp(socket:socket sock, map:map req, sequence esp_path)
 	sequence comp = ensure_dev_compiled(esp_path)
 	if comp[1] = 0 then
 		esp_ctx_set_request(req)
@@ -1341,11 +1341,11 @@ end function
 -- Connection handler & worker pool
 -- ============================================================================
 
-procedure handle_client_connection(sockets:socket sock, sequence client_ip)
+procedure handle_client_connection(socket:socket sock, sequence client_ip)
 	sequence parsed = read_http_request(sock, client_ip, w_max_body_bytes, w_max_upload_bytes, w_upload_tmp_dir)
 	if parsed[1] = 0 then
 		send_simple_response(sock, parsed[2], parsed[3])
-		sockets:close(sock)
+		socket:close(sock)
 		return
 	end if
 
@@ -1357,7 +1357,7 @@ procedure handle_client_connection(sockets:socket sock, sequence client_ip)
 	sequence rm = find_matching_route(w_routes, method, path)
 	if rm[1] then
 		dispatch_in_process(sock, req, rm[2], rm[3])
-		sockets:close(sock)
+		socket:close(sock)
 		return
 	end if
 
@@ -1366,7 +1366,7 @@ procedure handle_client_connection(sockets:socket sock, sequence client_ip)
 		sequence esp_path = resolve_dev_esp_path(path)
 		if length(esp_path) > 0 then
 			dispatch_dev_esp(sock, req, esp_path)
-			sockets:close(sock)
+			socket:close(sock)
 			return
 		end if
 	end if
@@ -1375,7 +1375,7 @@ procedure handle_client_connection(sockets:socket sock, sequence client_ip)
 	if try_serve_static(sock, req) then
 		esp_ctx_set_request(req)
 		esp_ctx_cleanup_uploads()
-		sockets:close(sock)
+		socket:close(sock)
 		return
 	end if
 
@@ -1383,7 +1383,7 @@ procedure handle_client_connection(sockets:socket sock, sequence client_ip)
 	esp_ctx_set_request(req)
 	esp_ctx_cleanup_uploads()
 	send_simple_response(sock, 404, "404 Not Found: " & path)
-	sockets:close(sock)
+	socket:close(sock)
 end procedure
 
 procedure worker_loop()
@@ -1560,23 +1560,29 @@ public procedure esp_start(integer srv)
 		end if
 	end ifdef
 
-	object listen_obj = sockets:create(sockets:AF_INET, sockets:SOCK_STREAM, 0)
+	object listen_obj = socket:create(socket:AF_INET, socket:SOCK_STREAM, 0)
 	if atom(listen_obj) then
 		crash(sprintf("esp_start: failed to create listening socket (error %d)", listen_obj))
 	end if
-	sockets:socket listen_sock = listen_obj
-	sockets:set_option(listen_sock, sockets:SOL_SOCKET, sockets:SO_REUSEADDR, 1)
+	socket:socket listen_sock = listen_obj
+	socket:set_option(listen_sock, socket:SOL_SOCKET, socket:SO_REUSEADDR, 1)
 
-	integer bind_rc = sockets:bind(listen_sock, s[S_HOST], s[S_PORT])
-	if bind_rc != sockets:OK then
-		sockets:close(listen_sock)
+	integer bind_rc = socket:bind(listen_sock, s[S_HOST], s[S_PORT])
+	if bind_rc != socket:OK then
+		socket:close(listen_sock)
 		crash(sprintf("esp_start: failed to bind %s:%d (error %d)", {s[S_HOST], s[S_PORT], bind_rc}))
 	end if
 
-	integer listen_rc = sockets:listen(listen_sock, 128)
-	if listen_rc != sockets:OK then
-		sockets:close(listen_sock)
+	integer listen_rc = socket:listen(listen_sock, 128)
+	if listen_rc != socket:OK then
+		socket:close(listen_sock)
 		crash(sprintf("esp_start: failed to listen on %s:%d (error %d)", {s[S_HOST], s[S_PORT], listen_rc}))
+	end if
+
+	integer bound_port = s[S_PORT]
+	object local_ep = socket:local_address(listen_sock)
+	if sequence(local_ep) and length(local_ep) >= 2 and atom(local_ep[2]) and local_ep[2] > 0 then
+		bound_port = local_ep[2]
 	end if
 
 	-- Populate worker snapshot variables BEFORE spawning threads
@@ -1604,25 +1610,25 @@ public procedure esp_start(integer srv)
 	end for
 
 	g_servers[srv][S_LISTEN_SOCK] = listen_sock
-	shared_set(s[S_BOUND_PORT_SV], s[S_PORT])
+	shared_set(s[S_BOUND_PORT_SV], bound_port)
 	shared_set(s[S_RUNNING_SV], 1)
 
 	-- Accept loop (poll every 100ms for responsive graceful shutdown)
 	while not shared_get(w_stop_sv) do
-		sequence sel = sockets:select({listen_sock}, {}, {}, 0, 100000)
-		if length(sel) > 0 and sel[1][sockets:SELECT_IS_READABLE] then
-			object accepted = sockets:accept(listen_sock)
+		sequence sel = socket:select({listen_sock}, {}, {}, 0, 100000)
+		if length(sel) > 0 and sel[1][socket:SELECT_IS_READABLE] then
+			object accepted = socket:accept(listen_sock)
 			if sequence(accepted) and length(accepted) >= 2 then
 				integer sr = chan_send(w_job_chan, {accepted[1], accepted[2]})
 				if sr != CHAN_OK then
-					sockets:close(accepted[1])
+					socket:close(accepted[1])
 				end if
 			end if
 		end if
 	end while
 
 	shared_set(s[S_RUNNING_SV], 0)
-	sockets:close(listen_sock)
+	socket:close(listen_sock)
 	g_servers[srv][S_LISTEN_SOCK] = 0
 
 	chan_close(w_job_chan)

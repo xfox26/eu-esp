@@ -28,7 +28,8 @@ ESP is built around four core principles:
 | `include/ext/esp/multipart.e` | Safe `multipart/form-data` parser enforcing `max_upload_bytes`, writing unique temp files in `upload_tmp_dir`, and cleaning up unsaved uploads. |
 | `include/ext/esp/compiler.e` | `.esp` → `.e` preprocessor (with `-- @esp:<file>:<line>` markers and circular `<%@ include %>` detection) and `routes_gen.e` generator. |
 | `include/ext/esp/overlay.e` | `"ESP1"` binary overlay packager and runtime reader with lock-free `shared_freeze()` caching for small assets and on-demand `seek` reads for large ones. |
-| `tools/esp_build.ex` | CLI builder that transpiles pages, invokes `euc -D ESP_PROD_BUNDLE`, and appends the `"ESP1"` overlay. |
+| `include/ext/esp/mdns.e` | Standalone mDNS (RFC 6762) and DNS-SD (RFC 6763) responder/resolver built strictly on `std/net/socket.e` + `std/thread.e` (zero coupling with HTTP modules). |
+| `tools/esp_build.ex` | CLI builder that transpiles pages, invokes `euc -D ESP_PROD_BUNDLE`, and appends the `"ESP1"` overlay (requires explicit `<app_dir>` or `--server`/`--pages`; prints help with no arguments). |
 
 ---
 
@@ -151,6 +152,7 @@ Mode selection is **automatic** in `esp_create()`:
 - `<%@ include "partials/header.esp" %>` → static preprocessing-time expansion with cycle detection using `canonical_path()` (`a -> b -> a`).
 - The closing `%>` scanner skips Euphoria strings (`"..."`, `'...'`, `` `...` ``) and comments (`--`, `/* */`).
 - `-- @esp:<file>:<line>` markers map generated `.e` code back to original `.esp` lines.
+- **Include hoisting:** `include ...` statements inside `<% ... %>` blocks are automatically hoisted and deduplicated to the top of the generated `.e` module (while preserving line numbers with `-- hoisted:` placeholders), so `.esp` pages can directly import `std/*` or ecosystem libraries such as `ext/sqlite/sqlite.e` or `ext/esp/mdns.e`.
 
 ---
 
@@ -193,3 +195,39 @@ Because `std/try.e:try_call()` spawns a short-lived OS thread per call to guaran
 - **Benefit:** A crashing route can never corrupt or bring down the server; all partial context/state changes roll back automatically.
 - **Cost:** Creating/joining an OS thread adds ~0.99 ms per dynamic request (see [`benchmarks/RESULTS.md`](../../../benchmarks/RESULTS.md)).
 - **Static assets (`200` and `304`)** bypass `try_call()` entirely and read directly from `shared_freeze()` in the worker pool, reaching **13,333 req/s** in local benchmarks.
+
+---
+
+## 9. Standalone mDNS / DNS-SD (`include/ext/esp/mdns.e`)
+
+`include/ext/esp/mdns.e` (`namespace mdns`) is **100% decoupled** from `server.e`, `http.e`, and all other ESP modules. It depends only on `threaded_euphoria`'s stdlib (`std/net/socket.e`, `std/thread.e`, `std/text.e`, `std/convert.e`, `std/os.e`, `std/io.e`).
+
+- **Thread-owned UDP socket:** `mdns_start()` spawns a dedicated OS responder thread that binds `0.0.0.0:5353` (`SO_REUSEADDR`, plus `SO_REUSEPORT` where defined), sets `IP_MULTICAST_TTL = 255` and `IP_MULTICAST_LOOP = 1`, and joins `224.0.0.251`. Creating, using, and closing the socket inside one thread keeps resource ownership simple and unambiguous.
+- **Dynamic service registration:** `mdns_add_service()` updates a mutex-protected `shared_var` read live by the responder thread (avoiding `thread_create()`'s global snapshot limitation) and triggers an immediate multicast announcement covering `PTR`, `SRV`, `TXT`, and `_services._dns-sd._udp.local`.
+- **Automatic LAN IPv4 detection:** When `ip = ""`, `detect_local_ipv4()` connects a temporary UDP socket to `8.8.8.8:53` (no packets sent) and reads `socket:local_address()`, falling back to `127.0.0.1` when offline.
+- **Graceful goodbye:** `mdns_stop()` signals the thread, which broadcasts a `TTL = 0` goodbye packet, leaves `224.0.0.251`, closes the socket, and exits cleanly.
+- **Optional real-time tracing:** `mdns_set_debug(1)` prints flushed `[mDNS]` lines to `stdout` for every announcement, query match/ignore, reply, resolve retry/hit/timeout, and goodbye.
+
+### mDNS Debug Log Messages Reference
+
+When `mdns_set_debug(1)` is enabled, `include/ext/esp/mdns.e` prints flushed `[mDNS] ...` lines to `stdout`:
+
+| Message Format | Meaning |
+| :--- | :--- |
+| `started responder for <fqdn> -> <ip> (ttl=<n>, handle=<h>)` | Responder thread started, bound UDP `5353`, and joined multicast group `224.0.0.251`. |
+| `add_service <svc> (instance=<inst>, port=<p>, txt_count=<n>)` | DNS-SD service registered via `mdns_add_service()`; triggers an immediate re-announce. |
+| `announce (initial) -> 224.0.0.251:5353 <fqdn> (ttl=<n>, services=<n>, <b> bytes)` | First unsolicited multicast announcement sent automatically when the responder thread starts. |
+| `announce -> 224.0.0.251:5353 <fqdn> (ttl=<n>, services=<n>, <b> bytes)` | Unsolicited multicast announcement sent after `mdns_add_service()` or `mdns_announce()`. |
+| `query match from <ip>:<port> -> [<qsum>]` | Incoming mDNS query matched our hostname, a registered service (`PTR`/`SRV`/`TXT`), or `_services._dns-sd._udp.local`. |
+| `query ignored from <ip>:<port> -> [<qsum>]` | Incoming mDNS query parsed successfully but did not match our hostname or registered services. |
+| `reply (unicast) -> <ip>:<port> (<b> bytes)` | Reply sent directly to the requester (because the `QU` bit was set or source port `!= 5353`). |
+| `reply (multicast) -> 224.0.0.251:5353 (<b> bytes)` | Reply broadcast to the mDNS multicast group so peers can cache the records. |
+| `resolve query -> 224.0.0.251:5353 <fqdn> A (QU, timeout=<ms>ms)` | Initial query sent by `mdns_resolve()` from an ephemeral UDP socket with the `QU` flag. |
+| `resolve retry -> 224.0.0.251:5353 <fqdn> A (QU)` | Retry sent every `500 ms` by `mdns_resolve()` while still waiting before the deadline. |
+| `resolve hit from <ip>:<port> -> <fqdn> = <ip>` | Valid non-goodbye (`TTL > 0`) `A` record received matching the requested `.local` hostname. |
+| `resolve timeout for <fqdn> (<ms>ms)` | No matching `A` record arrived before `timeout_ms`; `mdns_resolve()` returns `""`. |
+| `goodbye -> 224.0.0.251:5353 <fqdn> (ttl=0, services=<n>, <b> bytes)` | Shutdown packet sent with `TTL = 0` so peers evict cached records immediately. |
+| `stopped responder for <fqdn>` | Responder thread left `224.0.0.251`, closed its UDP socket, and exited cleanly. |
+
+In `<qsum>`, each question is formatted as `<qname> <qtype>` (e.g. `A`, `PTR`, `TXT`, `SRV`, `ANY`, or `TYPE<num>`), with `(QU)` appended when the unicast-response bit (`0x8000`) is set.
+- **Resolver (`mdns_resolve`):** Uses an ephemeral UDP socket with the `QU` (unicast-response) bit so it works cleanly even when port `5353` is already bound by a local mDNS daemon.

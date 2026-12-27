@@ -37,7 +37,7 @@ tests/          # Unit and integration tests
 ```
 
 ## Implementation Notes
-- Keep dependencies strictly within `threaded_euphoria` stdlib (`std/thread.e`, `std/try.e`, `std/socket.e`, etc.).
+- Keep dependencies strictly within `threaded_euphoria` stdlib (`std/thread.e`, `std/try.e`, `std/net/socket.e`, etc.).
 - Error isolation: `std/try.e` (`try_call` / `try_proc`) executes a routine inside an isolated OS worker thread under `THREAD_CRASH_ISOLATE`. In `euc` release builds, hardware traps (like unchecked div-by-zero) are omitted unless triggered via `crash()` or `euc -debug`.
 - Ensure Linux and Windows compatibility (path separators, sockets, newline handling).
 - Keep generated artifacts (`.esp_cache/`, `build_gen/`, `tmp/`, `uploads/`) out of Git.

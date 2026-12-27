@@ -1,0 +1,77 @@
+<%@ include "partials/header.esp" %>
+<%
+	include std/text.e
+	include ext/esp/mdns.e
+
+	sequence fqdn = app_get("mdns_hostname", "euphoria-esp.local")
+	sequence ip = app_get("mdns_ip", "127.0.0.1")
+	integer port = app_get("mdns_port", 8080)
+	integer announced = equal(req_query("announced", ""), "1")
+
+	sequence resolve_target = text:trim(req_query("resolve", ""))
+	sequence resolve_result = ""
+	sequence resolve_error = ""
+	if length(resolve_target) > 0 then
+		resolve_result = mdns_resolve(resolve_target, 1500)
+		if length(resolve_result) = 0 then
+			resolve_error = mdns_last_error()
+			if length(resolve_error) = 0 then
+				resolve_error = "No mDNS response within 1500 ms."
+			end if
+		end if
+	end if
+%>
+
+<% if announced then %>
+	<div class="alert alert-ok">Unsolicited mDNS announcement broadcast to <code>224.0.0.251:5353</code>.</div>
+<% end if %>
+
+<section class="card">
+	<h1>Local Network Discovery (mDNS / DNS-SD)</h1>
+	<p class="subtitle">This server advertises its <code>.local</code> hostname and <code>_http._tcp</code> service on a dedicated thread using pure Euphoria (<code>std/net/socket.e</code>).</p>
+
+	<div class="stats">
+		<div class="stat">
+			<span class="stat-label">Hostname</span>
+			<span class="stat-value"><%= fqdn %></span>
+		</div>
+		<div class="stat">
+			<span class="stat-label">Detected LAN IPv4</span>
+			<span class="stat-value"><%= ip %></span>
+		</div>
+		<div class="stat">
+			<span class="stat-label">DNS-SD Service</span>
+			<span class="stat-value">_http._tcp (port <%= port %>)</span>
+		</div>
+	</div>
+
+	<p>Open from another device on the same Wi-Fi/LAN: <code>http://<%= fqdn %>:<%= port %></code></p>
+
+	<form method="post" action="/announce">
+		<button class="btn" type="submit">Force mDNS Announce</button>
+	</form>
+</section>
+
+<section class="card">
+	<h2>Resolve a <code>.local</code> Hostname</h2>
+	<form class="search-form" method="get" action="/">
+		<input type="text" name="resolve" placeholder="e.g. <%= fqdn %>" value="<%= resolve_target %>">
+		<button class="btn btn-secondary" type="submit">Resolve</button>
+	</form>
+
+	<% if length(resolve_target) > 0 then %>
+		<% if length(resolve_result) > 0 then %>
+			<div class="alert alert-ok"><strong><%= resolve_target %></strong> &rarr; <code><%= resolve_result %></code></div>
+		<% else %>
+			<div class="alert alert-error"><strong><%= resolve_target %></strong>: <%= resolve_error %></div>
+		<% end if %>
+	<% end if %>
+</section>
+
+<section class="card">
+	<h2>Test from Another Device on the LAN</h2>
+	<pre>ping <%= fqdn %>
+avahi-resolve -n <%= fqdn %>
+dns-sd -B _http._tcp local.</pre>
+</section>
+<%@ include "partials/footer.esp" %>

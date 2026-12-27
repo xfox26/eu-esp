@@ -1,5 +1,5 @@
 include std/unittest.e
-include std/socket.e
+include std/net/socket.e
 include std/thread.e
 include std/map.e
 include std/io.e
@@ -24,20 +24,20 @@ filesys:create_directory(base & "/uploads_saved", 448, 1)
 -- ============================================================================
 
 function raw_http(integer port, sequence payload)
-	object sock = sockets:create(sockets:AF_INET, sockets:SOCK_STREAM, 0)
+	object sock = socket:create(socket:AF_INET, socket:SOCK_STREAM, 0)
 	if atom(sock) then
 		return {0, map:new(), ""}
 	end if
-	if sockets:connect(sock, TEST_HOST, port) != sockets:OK then
-		sockets:close(sock)
+	if socket:connect(sock, TEST_HOST, port) != socket:OK then
+		socket:close(sock)
 		return {0, map:new(), ""}
 	end if
 
 	integer sent = 0
 	while sent < length(payload) do
-		integer n = sockets:send(sock, payload[sent + 1 .. $])
+		integer n = socket:send(sock, payload[sent + 1 .. $])
 		if n <= 0 then
-			sockets:close(sock)
+			socket:close(sock)
 			return {0, map:new(), ""}
 		end if
 		sent += n
@@ -45,17 +45,17 @@ function raw_http(integer port, sequence payload)
 
 	sequence buf = ""
 	while 1 do
-		sequence sel = sockets:select({sock}, {}, {sock}, 5, 0)
-		if length(sel) = 0 or not sel[1][sockets:SELECT_IS_READABLE] then
+		sequence sel = socket:select({sock}, {}, {sock}, 5, 0)
+		if length(sel) = 0 or not sel[1][socket:SELECT_IS_READABLE] then
 			exit
 		end if
-		object chunk = sockets:receive(sock)
+		object chunk = socket:receive(sock)
 		if atom(chunk) or length(chunk) = 0 then
 			exit
 		end if
 		buf &= chunk
 	end while
-	sockets:close(sock)
+	socket:close(sock)
 
 	integer sep = match("\r\n\r\n", buf)
 	if sep = 0 then

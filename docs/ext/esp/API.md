@@ -1,4 +1,4 @@
-# eu-esp (Euphoria Server Pages) — API Reference
+# eu-esp — API Reference
 
 > Auto-generated from `--**` docstrings in `include/ext/esp/` by `gen_ext_docs.py`.
 
@@ -6,94 +6,71 @@
 
 | Module | Summary | Exports |
 | :--- | :--- | :--- |
-| [`server.e`](#servere) | Multi-thread HTTP/1.1 server with routing, middleware, static `ETag`/`304`, | 7 routines, 2 constants |
-| [`http.e`](#httpe) | Per-request/thread HTTP context API (`req_*`, `res_*`, `session_*`, `app_*`, | 49 routines, 0 constants |
-| [`multipart.e`](#multiparte) | Safe `multipart/form-data` parser with configurable `max_upload_bytes`, | 3 routines, 0 constants |
 | [`compiler.e`](#compilere) | `.esp` to `.e` template preprocessor and `routes_gen.e` generator. | 5 routines, 0 constants |
+| [`http.e`](#httpe) | Per-request/thread HTTP context API (`req_*`, `res_*`, `session_*`, `app_*`, | 49 routines, 0 constants |
+| [`mdns.e`](#mdnse) | Standalone mDNS (RFC 6762) and DNS-SD (RFC 6763) responder and resolver. | 10 routines, 0 constants |
+| [`multipart.e`](#multiparte) | Safe `multipart/form-data` parser with configurable `max_upload_bytes`, | 3 routines, 0 constants |
 | [`overlay.e`](#overlaye) | Binary overlay (`"ESP1"`) packager and runtime reader for single-executable | 13 routines, 2 constants |
+| [`server.e`](#servere) | Multi-thread HTTP/1.1 server with routing, middleware, static `ETag`/`304`, | 7 routines, 2 constants |
 
-## `server.e`
+## `compiler.e`
 
-Multi-thread HTTP/1.1 server with routing, middleware, static `ETag`/`304`,
-`"ESP1"` overlay loading, graceful shutdown, `ESP_DEV` hot-reload, and
-`ESP_PROD` native OS worker pool with `try_call()` crash isolation.
+`.esp` to `.e` template preprocessor and `routes_gen.e` generator.
 
-### Constants
-
-| Name | Value | Description |
-| :--- | :--- | :--- |
-| `ESP_DEV` | `1` | Development mode: hot-reload `.esp` pages via isolated `eui` subprocess. |
-| `ESP_PROD` | `2` | Production mode: in-process native OS worker pool with `try_call()` crash isolation. |
+Supported tags:
+- `<% code %>` — raw Euphoria code emitted directly
+- `<%= expr %>` — escaped HTML output via `res_write_escaped(expr)`
+- `<%== expr %>` — raw unescaped output via `res_write(expr)`
+- `<%@ include "relative/path.esp" %>` — static include with cycle detection
 
 ### Routines
 
-#### `esp_create`
+#### `esp_compiler_last_error`
 
 ```euphoria
-public function esp_create(map:map config)
+public function esp_compiler_last_error()
 ```
 
-Create a new ESP server instance configured by `config` (`std/map`).
-Supported keys: `"host"` (`"127.0.0.1"`), `"port"` (`8080`), `"workers"`
-(`0` = `thread_cpu_count()`), `"mode"` (optional override: defaults automatically
-to `ESP_PROD` when compiled with `-D ESP_PROD_BUNDLE` and `ESP_DEV` otherwise),
-`"pages_dir"`, `"static_dir"`, `"max_body_bytes"`, `"max_upload_bytes"`
-(10 MiB), `"upload_tmp_dir"` (`"./tmp/uploads"`), `"cache_dir"` (`".esp_cache"`),
-`"eui_path"`.
+Return the last error message recorded by the compiler.
 
-When built with `tools/esp_build.ex` (`-D ESP_PROD_BUNDLE`), `esp_create()`
-automatically registers all compiled `.esp` routes from `routes_gen.e` so user
-code requires no `ifdef` blocks; explicit `esp_route()` calls made afterwards
-override any embedded page.
-
-#### `esp_route`
+#### `esp_transpile_source`
 
 ```euphoria
-public procedure esp_route(integer srv, sequence method, sequence path, integer handler_rid)
+public function esp_transpile_source(sequence esp_path)
 ```
 
-Register a route handler (`routine_id` of a 0-arg procedure) for `method`
-(e.g. `"GET"`, `"POST"`, or `"*"`) and `path` (supports `:param` segments).
+Transpile an `.esp` file to Euphoria body code and collect transitive includes.
+Returns `{1, body_code, includes}` on success, or `{0, error_msg, includes}` on failure.
 
-#### `esp_static`
+#### `esp_transpile_file`
 
 ```euphoria
-public procedure esp_static(integer srv, sequence url_prefix, sequence dir_path)
+public function esp_transpile_file(sequence esp_path, sequence out_e_path, sequence proc_name = "")
 ```
 
-Mount a static directory at `url_prefix` (e.g. `"/css"` -> `"./public/css"`).
+Transpile a single `.esp` file into a standalone `.e` module at `out_e_path`.
+Wraps the generated code in a `public procedure esp_page_<slug>()` function
+(or uses `proc_name` if specified). Returns `1` on success, `0` on failure.
 
-#### `esp_use`
+#### `esp_get_includes`
 
 ```euphoria
-public procedure esp_use(integer srv, integer middleware_rid)
+public function esp_get_includes(sequence esp_path)
 ```
 
-Register a middleware (`routine_id` of a 0-arg procedure) executed before handlers.
+Return the list of transitive `<%@ include %>` file paths referenced by `esp_path`.
+Returns `{}` if there are no includes or if parsing fails (check `esp_compiler_last_error()`).
 
-#### `esp_stop`
+#### `esp_build_project`
 
 ```euphoria
-public procedure esp_stop(integer srv)
+public function esp_build_project(sequence pages_dir, sequence out_dir)
 ```
 
-Signal a running server to perform a graceful shutdown.
-
-#### `esp_server_is_running`
-
-```euphoria
-public function esp_server_is_running(integer srv)
-```
-
-Return `1` if the server is currently bound and accepting connections.
-
-#### `esp_start`
-
-```euphoria
-public procedure esp_start(integer srv)
-```
-
-Start the HTTP/1.1 accept loop and worker pool. Blocks until `esp_stop(srv)`.
+Transpile all non-partial `.esp` pages under `pages_dir` into `out_dir` and
+generate `out_dir/routes_gen.e` exporting `esp_get_embedded_routes()`
+(automatically loaded and registered by `esp_create()` under `-D ESP_PROD_BUNDLE`).
+Returns `1` on success, `0` on failure.
 
 ## `http.e`
 
@@ -515,6 +492,108 @@ public procedure esp_app_apply_all(sequence pairs)
 
 Merge `{ {key, val}, ... }` into the application store (used by `ESP_DEV`).
 
+## `mdns.e`
+
+Standalone mDNS (RFC 6762) and DNS-SD (RFC 6763) responder and resolver.
+
+Pure Euphoria implementation built strictly on `std/net/socket.e` and
+`std/thread.e`. Zero coupling with `ext/esp/server.e`, `ext/esp/http.e`,
+or any other ESP module.
+
+### Routines
+
+#### `mdns_start`
+
+```euphoria
+public function mdns_start(sequence hostname, sequence ip = "", integer ttl = DEFAULT_TTL)
+```
+
+Start a dedicated mDNS responder thread for `<hostname>.local`.
+
+Parameters:
+  * `hostname` - host label or FQDN (e.g. `"myapp"` or `"myapp.local"`), normalized to lowercase + `.local`
+  * `ip`       - optional IPv4 address (`""` auto-detects the primary LAN interface)
+  * `ttl`      - record TTL in seconds (default `120`)
+
+Returns:
+  Positive integer handle on success, or `0` on failure (check `mdns_last_error()`).
+
+#### `mdns_add_service`
+
+```euphoria
+public function mdns_add_service(integer handle, sequence service_type, integer port, sequence txt_records = {})
+```
+
+Register a DNS-SD service on an active mDNS responder and trigger an announcement.
+
+Example: `mdns_add_service(h, "_http._tcp", 8080, {"path=/"})`
+Returns `1` on success, `0` on failure (check `mdns_last_error()`).
+
+#### `mdns_announce`
+
+```euphoria
+public procedure mdns_announce(integer handle)
+```
+
+Trigger an immediate unsolicited multicast announcement (useful after network change or wake).
+
+#### `mdns_get_hostname`
+
+```euphoria
+public function mdns_get_hostname(integer handle)
+```
+
+Return the normalized hostname (e.g. `"myapp.local"`), or `""` for an invalid handle.
+
+#### `mdns_get_ip`
+
+```euphoria
+public function mdns_get_ip(integer handle)
+```
+
+Return the announced IPv4 address (e.g. `"192.168.1.42"`), or `""` for an invalid handle.
+
+#### `mdns_is_running`
+
+```euphoria
+public function mdns_is_running(integer handle)
+```
+
+Return `1` if the responder thread is currently running, `0` otherwise.
+
+#### `mdns_set_debug`
+
+```euphoria
+public procedure mdns_set_debug(integer enabled)
+```
+
+Enable (`1`) or disable (`0`) verbose `[mDNS]` debug logging to stdout.
+
+#### `mdns_last_error`
+
+```euphoria
+public function mdns_last_error()
+```
+
+Return the last error message recorded by `mdns`.
+
+#### `mdns_stop`
+
+```euphoria
+public procedure mdns_stop(integer handle)
+```
+
+Send a goodbye packet (`TTL = 0`), stop the responder thread cleanly, and close its UDP socket.
+
+#### `mdns_resolve`
+
+```euphoria
+public function mdns_resolve(sequence hostname, integer timeout_ms = DEFAULT_TIMEOUT_MS)
+```
+
+Resolve `<hostname>.local` via mDNS (`224.0.0.251:5353`).
+Returns the IPv4 address string on success, or `""` on timeout/error.
+
 ## `multipart.e`
 
 Safe `multipart/form-data` parser with configurable `max_upload_bytes`,
@@ -552,65 +631,6 @@ checked against `max_upload_bytes` (default 10 MiB). On error or limit
 overflow, any temporary files created during parsing are removed automatically.
 
 Returns a `map` with keys: `"ok"`, `"error"`, `"form"`, `"files"`, `"tmp_paths"`.
-
-## `compiler.e`
-
-`.esp` to `.e` template preprocessor and `routes_gen.e` generator.
-
-Supported tags:
-- `<% code %>` — raw Euphoria code emitted directly
-- `<%= expr %>` — escaped HTML output via `res_write_escaped(expr)`
-- `<%== expr %>` — raw unescaped output via `res_write(expr)`
-- `<%@ include "relative/path.esp" %>` — static include with cycle detection
-
-### Routines
-
-#### `esp_compiler_last_error`
-
-```euphoria
-public function esp_compiler_last_error()
-```
-
-Return the last error message recorded by the compiler.
-
-#### `esp_transpile_source`
-
-```euphoria
-public function esp_transpile_source(sequence esp_path)
-```
-
-Transpile an `.esp` file to Euphoria body code and collect transitive includes.
-Returns `{1, body_code, includes}` on success, or `{0, error_msg, includes}` on failure.
-
-#### `esp_transpile_file`
-
-```euphoria
-public function esp_transpile_file(sequence esp_path, sequence out_e_path, sequence proc_name = "")
-```
-
-Transpile a single `.esp` file into a standalone `.e` module at `out_e_path`.
-Wraps the generated code in a `public procedure esp_page_<slug>()` function
-(or uses `proc_name` if specified). Returns `1` on success, `0` on failure.
-
-#### `esp_get_includes`
-
-```euphoria
-public function esp_get_includes(sequence esp_path)
-```
-
-Return the list of transitive `<%@ include %>` file paths referenced by `esp_path`.
-Returns `{}` if there are no includes or if parsing fails (check `esp_compiler_last_error()`).
-
-#### `esp_build_project`
-
-```euphoria
-public function esp_build_project(sequence pages_dir, sequence out_dir)
-```
-
-Transpile all non-partial `.esp` pages under `pages_dir` into `out_dir` and
-generate `out_dir/routes_gen.e` exporting `esp_get_embedded_routes()`
-(automatically loaded and registered by `esp_create()` under `-D ESP_PROD_BUNDLE`).
-Returns `1` on success, `0` on failure.
 
 ## `overlay.e`
 
@@ -742,3 +762,86 @@ public function esp_overlay_read(sequence url_path)
 Retrieve an asset's metadata and raw bytes from the loaded overlay.
 Returns a `map` with `"url_path"`, `"size"`, `"mime_type"`, `"etag"`, `"frozen"`,
 and `"bytes"`, or `0` if not found or unreadable.
+
+## `server.e`
+
+Multi-thread HTTP/1.1 server with routing, middleware, static `ETag`/`304`,
+`"ESP1"` overlay loading, graceful shutdown, `ESP_DEV` hot-reload, and
+`ESP_PROD` native OS worker pool with `try_call()` crash isolation.
+
+### Constants
+
+| Name | Value | Description |
+| :--- | :--- | :--- |
+| `ESP_DEV` | `1` | Development mode: hot-reload `.esp` pages via isolated `eui` subprocess. |
+| `ESP_PROD` | `2` | Production mode: in-process native OS worker pool with `try_call()` crash isolation. |
+
+### Routines
+
+#### `esp_create`
+
+```euphoria
+public function esp_create(map:map config)
+```
+
+Create a new ESP server instance configured by `config` (`std/map`).
+Supported keys: `"host"` (`"127.0.0.1"`), `"port"` (`8080`), `"workers"`
+(`0` = `thread_cpu_count()`), `"mode"` (optional override: defaults automatically
+to `ESP_PROD` when compiled with `-D ESP_PROD_BUNDLE` and `ESP_DEV` otherwise),
+`"pages_dir"`, `"static_dir"`, `"max_body_bytes"`, `"max_upload_bytes"`
+(10 MiB), `"upload_tmp_dir"` (`"./tmp/uploads"`), `"cache_dir"` (`".esp_cache"`),
+`"eui_path"`.
+
+When built with `tools/esp_build.ex` (`-D ESP_PROD_BUNDLE`), `esp_create()`
+automatically registers all compiled `.esp` routes from `routes_gen.e` so user
+code requires no `ifdef` blocks; explicit `esp_route()` calls made afterwards
+override any embedded page.
+
+#### `esp_route`
+
+```euphoria
+public procedure esp_route(integer srv, sequence method, sequence path, integer handler_rid)
+```
+
+Register a route handler (`routine_id` of a 0-arg procedure) for `method`
+(e.g. `"GET"`, `"POST"`, or `"*"`) and `path` (supports `:param` segments).
+
+#### `esp_static`
+
+```euphoria
+public procedure esp_static(integer srv, sequence url_prefix, sequence dir_path)
+```
+
+Mount a static directory at `url_prefix` (e.g. `"/css"` -> `"./public/css"`).
+
+#### `esp_use`
+
+```euphoria
+public procedure esp_use(integer srv, integer middleware_rid)
+```
+
+Register a middleware (`routine_id` of a 0-arg procedure) executed before handlers.
+
+#### `esp_stop`
+
+```euphoria
+public procedure esp_stop(integer srv)
+```
+
+Signal a running server to perform a graceful shutdown.
+
+#### `esp_server_is_running`
+
+```euphoria
+public function esp_server_is_running(integer srv)
+```
+
+Return `1` if the server is currently bound and accepting connections.
+
+#### `esp_start`
+
+```euphoria
+public procedure esp_start(integer srv)
+```
+
+Start the HTTP/1.1 accept loop and worker pool. Blocks until `esp_stop(srv)`.

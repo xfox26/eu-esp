@@ -6,7 +6,7 @@ Incremental, independently testable implementation blocks for **ESP v1** (Linux 
 > - Toolchain: `threaded_euphoria` `v4.2.0-threaded.8` (`6fb90b1`) on `PATH` and under `/home/doug/threadEU/source/build-linux-x64/`.
 > - Single direct public API (no 2-layer pattern).
 > - Functions may be called discarding their return value directly (no `{} = func(...)` or `_ = func(...)`).
-> - Dependencies restricted to the `threaded_euphoria` stdlib (`std/thread.e`, `std/try.e`, `std/socket.e`, etc.).
+> - Dependencies restricted to the `threaded_euphoria` stdlib (`std/thread.e`, `std/try.e`, `std/net/socket.e`, etc.).
 > - Linux and Windows portability (path separators, sockets, line endings).
 
 ---

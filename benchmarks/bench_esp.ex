@@ -10,7 +10,7 @@
 --    across worker counts and client concurrency levels.
 --
 
-include std/socket.e
+include std/net/socket.e
 include std/thread.e
 include std/try.e
 include std/map.e
@@ -46,32 +46,32 @@ end function
 
 function http_get_timed(integer port, sequence raw_req)
 	atom t0 = time()
-	object sock = sockets:create(sockets:AF_INET, sockets:SOCK_STREAM, 0)
+	object sock = socket:create(socket:AF_INET, socket:SOCK_STREAM, 0)
 	if atom(sock) then
 		return {-1, 0}
 	end if
-	if sockets:connect(sock, BENCH_HOST, port) != sockets:OK then
-		sockets:close(sock)
+	if socket:connect(sock, BENCH_HOST, port) != socket:OK then
+		socket:close(sock)
 		return {-1, 0}
 	end if
 	integer sent = 0
 	while sent < length(raw_req) do
-		integer n = sockets:send(sock, raw_req[sent + 1 .. $])
+		integer n = socket:send(sock, raw_req[sent + 1 .. $])
 		if n <= 0 then
-			sockets:close(sock)
+			socket:close(sock)
 			return {-1, 0}
 		end if
 		sent += n
 	end while
 	sequence buf = ""
 	while 1 do
-		object chunk = sockets:receive(sock)
+		object chunk = socket:receive(sock)
 		if atom(chunk) or length(chunk) = 0 then
 			exit
 		end if
 		buf &= chunk
 	end while
-	sockets:close(sock)
+	socket:close(sock)
 	atom us = (time() - t0) * 10000.0
 	integer ok = (length(buf) >= 12 and (match("HTTP/1.1 200", buf) = 1 or match("HTTP/1.1 304", buf) = 1))
 	return {ok, us}
