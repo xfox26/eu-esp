@@ -8,7 +8,7 @@ include std/filesys.e
 include std/text.e
 include std/convert.e
 
-include ext/esp/server.e
+include ext/web/server.e
 
 constant TEST_HOST = "127.0.0.1"
 constant PROD_PORT = 18921
@@ -124,7 +124,7 @@ end function
 
 procedure wait_server_ready(integer srv)
 	for i = 1 to 100 do
-		if esp_server_is_running(srv) then
+		if web_server_is_running(srv) then
 			return
 		end if
 		thread_sleep(0.02)
@@ -132,15 +132,15 @@ procedure wait_server_ready(integer srv)
 end procedure
 
 procedure run_srv(integer srv)
-	esp_start(srv)
+	web_start(srv)
 end procedure
 
 -- ============================================================================
--- Route handlers & middleware for ESP_PROD tests
+-- Route handlers & middleware for WEB_PROD tests
 -- ============================================================================
 
 procedure mw_powered_by()
-	res_header("X-MW", "esp-v1")
+	res_header("X-MW", "web-v1")
 end procedure
 
 procedure h_hello()
@@ -185,37 +185,37 @@ procedure h_crash()
 end procedure
 
 -- ============================================================================
--- Part 1: ESP_PROD integration tests
+-- Part 1: WEB_PROD integration tests
 -- ============================================================================
 
 map:map pcfg = map:new()
 map:put(pcfg, "host", TEST_HOST)
 map:put(pcfg, "port", PROD_PORT)
 map:put(pcfg, "workers", 4)
-map:put(pcfg, "mode", ESP_PROD)
+map:put(pcfg, "mode", WEB_PROD)
 map:put(pcfg, "static_dir", base & "/public")
 map:put(pcfg, "upload_tmp_dir", base & "/uploads_tmp")
 map:put(pcfg, "max_upload_bytes", 1024)
 
-integer psrv = esp_create(pcfg)
-esp_use(psrv, routine_id("mw_powered_by"))
-esp_route(psrv, "GET", "/hello", routine_id("h_hello"))
-esp_route(psrv, "GET", "/users/:id", routine_id("h_user"))
-esp_route(psrv, "POST", "/form", routine_id("h_form"))
-esp_route(psrv, "POST", "/upload", routine_id("h_upload"))
-esp_route(psrv, "GET", "/inc", routine_id("h_inc"))
-esp_route(psrv, "GET", "/crash", routine_id("h_crash"))
+integer psrv = web_create(pcfg)
+web_use(psrv, routine_id("mw_powered_by"))
+web_route(psrv, "GET", "/hello", routine_id("h_hello"))
+web_route(psrv, "GET", "/users/:id", routine_id("h_user"))
+web_route(psrv, "POST", "/form", routine_id("h_form"))
+web_route(psrv, "POST", "/upload", routine_id("h_upload"))
+web_route(psrv, "GET", "/inc", routine_id("h_inc"))
+web_route(psrv, "GET", "/crash", routine_id("h_crash"))
 
 atom ptid = thread_create(routine_id("run_srv"), {psrv}, 1)
 wait_server_ready(psrv)
-test_equal("ESP_PROD server is running", 1, esp_server_is_running(psrv))
+test_equal("WEB_PROD server is running", 1, web_server_is_running(psrv))
 
 -- 1. GET with XSS query + middleware header
 sequence r1 = http_request(PROD_PORT,
 	"GET /hello?name=%3Cscript%3E HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
 test_equal("PROD GET /hello status", 200, r1[1])
 test_equal("PROD GET /hello escaped body", "Hello &lt;script&gt;", r1[3])
-test_equal("PROD middleware header present", "esp-v1", map:get(r1[2], "x-mw", ""))
+test_equal("PROD middleware header present", "web-v1", map:get(r1[2], "x-mw", ""))
 
 -- 2. Dynamic route param :id + JSON
 sequence r2 = http_request(PROD_PORT,
@@ -307,12 +307,12 @@ end for
 test_equal("PROD concurrent requests all 200", CONC_THREADS * REQS_PER_THREAD, total_ok)
 test_equal("PROD concurrent app_inc exact", CONC_THREADS * REQS_PER_THREAD, app_get("prod_hits", -1))
 
-esp_stop(psrv)
+web_stop(psrv)
 thread_join(ptid)
-test_equal("PROD stopped cleanly", 0, esp_server_is_running(psrv))
+test_equal("PROD stopped cleanly", 0, web_server_is_running(psrv))
 
 -- ============================================================================
--- Part 2: ESP_DEV hot-reload integration tests
+-- Part 2: WEB_DEV hot-reload integration tests
 -- ============================================================================
 
 sequence eui_exe = EUI_BIN
@@ -320,23 +320,23 @@ if not filesys:file_exists(eui_exe) then
 	eui_exe = "eui"
 end if
 
-io:write_file(base & "/pages/partials/header.esp", "<header>HDR-V1</header>", io:BINARY_MODE)
-io:write_file(base & "/pages/index.esp",
-	"<%@ include \"partials/header.esp\" %>|V1|<%= req_query(\"name\", \"dev\") %>",
+io:write_file(base & "/pages/partials/header.eup", "<header>HDR-V1</header>", io:BINARY_MODE)
+io:write_file(base & "/pages/index.eup",
+	"<%@ include \"partials/header.eup\" %>|V1|<%= req_query(\"name\", \"dev\") %>",
 	io:BINARY_MODE)
 
 map:map dcfg = map:new()
 map:put(dcfg, "host", TEST_HOST)
 map:put(dcfg, "port", DEV_PORT)
 map:put(dcfg, "workers", 2)
-map:put(dcfg, "mode", ESP_DEV)
+map:put(dcfg, "mode", WEB_DEV)
 map:put(dcfg, "pages_dir", base & "/pages")
 map:put(dcfg, "static_dir", base & "/public")
 map:put(dcfg, "cache_dir", base & "/dev_cache")
 map:put(dcfg, "upload_tmp_dir", base & "/uploads_tmp")
 map:put(dcfg, "eui_path", eui_exe)
 
-integer dsrv = esp_create(dcfg)
+integer dsrv = web_create(dcfg)
 atom dtid = thread_create(routine_id("run_srv"), {dsrv}, 1)
 wait_server_ready(dsrv)
 
@@ -345,9 +345,9 @@ sequence d1 = http_request(DEV_PORT,
 test_equal("DEV initial GET / status", 200, d1[1])
 test_equal("DEV initial GET / escaped body", "<header>HDR-V1</header>|V1|&lt;script&gt;", d1[3])
 
--- Live edit index.esp WITHOUT restarting server
-io:write_file(base & "/pages/index.esp",
-	"<%@ include \"partials/header.esp\" %>|V2|<%= req_query(\"name\", \"dev\") %>",
+-- Live edit index.eup WITHOUT restarting server
+io:write_file(base & "/pages/index.eup",
+	"<%@ include \"partials/header.eup\" %>|V2|<%= req_query(\"name\", \"dev\") %>",
 	io:BINARY_MODE)
 sequence d2 = http_request(DEV_PORT,
 	"GET /?name=hot HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
@@ -355,34 +355,34 @@ test_equal("DEV hot-reload page status", 200, d2[1])
 test_equal("DEV hot-reload page body", "<header>HDR-V1</header>|V2|hot", d2[3])
 
 -- Live edit included partial WITHOUT restarting server
-io:write_file(base & "/pages/partials/header.esp", "<header>HDR-V2</header>", io:BINARY_MODE)
+io:write_file(base & "/pages/partials/header.eup", "<header>HDR-V2</header>", io:BINARY_MODE)
 sequence d3 = http_request(DEV_PORT,
 	"GET /?name=inc HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
 test_equal("DEV hot-reload partial status", 200, d3[1])
 test_equal("DEV hot-reload partial body", "<header>HDR-V2</header>|V2|inc", d3[3])
 
 -- Inject syntax/compile error -> HTTP 500, fix -> HTTP 200
-io:write_file(base & "/pages/index.esp", "<% unclosed", io:BINARY_MODE)
+io:write_file(base & "/pages/index.eup", "<% unclosed", io:BINARY_MODE)
 sequence d4 = http_request(DEV_PORT,
 	"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
-test_equal("DEV broken .esp returns 500", 500, d4[1])
+test_equal("DEV broken .eup returns 500", 500, d4[1])
 
--- Inject syntax error inside transpiled Euphoria expression -> verify .esp source mapping
-io:write_file(base & "/pages/index.esp", "<h1>Line 1</h1>\n<p>Line 2</p>\n<%= 1 + ) %>", io:BINARY_MODE)
+-- Inject syntax error inside transpiled Euphoria expression -> verify .eup source mapping
+io:write_file(base & "/pages/index.eup", "<h1>Line 1</h1>\n<p>Line 2</p>\n<%= 1 + ) %>", io:BINARY_MODE)
 sequence d4b = http_request(DEV_PORT,
 	"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
 test_equal("DEV eui syntax error returns 500", 500, d4b[1])
-test_true("DEV eui error maps back to index.esp:3",
-	match("ESP Error at " & base & "/pages/index.esp:3", d4b[3]) > 0)
+test_true("DEV eui error maps back to index.eup:3",
+	match("WEB Error at " & base & "/pages/index.eup:3", d4b[3]) > 0)
 
-io:write_file(base & "/pages/index.esp", "RECOVERED", io:BINARY_MODE)
+io:write_file(base & "/pages/index.eup", "RECOVERED", io:BINARY_MODE)
 sequence d5 = http_request(DEV_PORT,
 	"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
-test_equal("DEV recovered .esp returns 200", 200, d5[1])
+test_equal("DEV recovered .eup returns 200", 200, d5[1])
 test_equal("DEV recovered body", "RECOVERED", d5[3])
 
-esp_stop(dsrv)
+web_stop(dsrv)
 thread_join(dtid)
-test_equal("DEV stopped cleanly", 0, esp_server_is_running(dsrv))
+test_equal("DEV stopped cleanly", 0, web_server_is_running(dsrv))
 
 test_report()

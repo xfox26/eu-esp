@@ -2,7 +2,7 @@ include std/unittest.e
 include std/net/socket.e
 include std/os.e
 
-include ext/esp/mdns.e
+include ext/web/mdns.e
 
 function encode_qname(sequence fqdn)
 	sequence out = {}
@@ -44,7 +44,7 @@ function query_dnssd_ptr(sequence svc_fqdn, integer timeout_ms = 1000)
 		if sequence(sel) and length(sel) >= 1 and sequence(sel[1]) and sel[1][socket:SELECT_IS_READABLE] then
 			object rcv = socket:receive_from(s, 0)
 			if sequence(rcv) and length(rcv) >= 3 and sequence(rcv[3]) and length(rcv[3]) >= 12 then
-				if match("euesp-test", rcv[3]) > 0 then
+				if match("euweb-test", rcv[3]) > 0 then
 					reply = rcv[3]
 					exit
 				end if
@@ -74,30 +74,30 @@ test_equal("invalid resolve hostname", "", mdns_resolve("bad host!", 200))
 -- ============================================================================
 -- 2. Live Responder Lifecycle (Auto-IP + Normalization + Service + Resolve)
 -- ============================================================================
-integer h1 = mdns_start("EuEsp-Test")
+integer h1 = mdns_start("EuWeb-Test")
 test_true("mdns_start returns positive handle", h1 > 0)
 if h1 = 0 then
 	printf(2, "ABORT: mdns_start failed: %s\n", {mdns_last_error()})
 else
-	test_equal("normalized hostname", "euesp-test.local", mdns_get_hostname(h1))
+	test_equal("normalized hostname", "euweb-test.local", mdns_get_hostname(h1))
 	test_true("auto-detected ip non-empty", length(mdns_get_ip(h1)) >= 7)
 	test_equal("responder is running", 1, mdns_is_running(h1))
 
 	test_equal("invalid service port rejected", 0, mdns_add_service(h1, "_http._tcp", 0))
 	test_equal("invalid service type rejected", 0, mdns_add_service(h1, "http", 8080))
-	test_equal("add _http._tcp service", 1, mdns_add_service(h1, "_http._tcp", 8080, {"path=/", "app=esp-test"}))
+	test_equal("add _http._tcp service", 1, mdns_add_service(h1, "_http._tcp", 8080, {"path=/", "app=web-test"}))
 
 	mdns_announce(h1)
 	os:sleep(0.2)
 
-	sequence resolved = mdns_resolve("EuEsp-Test.LOCAL", 1500)
+	sequence resolved = mdns_resolve("EuWeb-Test.LOCAL", 1500)
 	test_equal("resolve matches announced auto-ip", mdns_get_ip(h1), resolved)
 
 	sequence dnssd_reply = query_dnssd_ptr("_http._tcp.local", 1500)
 	test_true("dns-sd PTR reply received", length(dnssd_reply) >= 12)
 	if length(dnssd_reply) >= 12 then
 		test_equal("dns-sd reply QR=1 AA=1", #84, dnssd_reply[3])
-		test_true("dns-sd reply contains instance label", match("euesp-test", dnssd_reply) > 0)
+		test_true("dns-sd reply contains instance label", match("euweb-test", dnssd_reply) > 0)
 		test_true("dns-sd reply contains TXT record", match("path=/", dnssd_reply) > 0)
 		test_true("dns-sd reply contains port 8080 (0x1F90)", match({#1F, #90}, dnssd_reply) > 0)
 	end if
@@ -106,19 +106,19 @@ else
 	test_equal("responder stopped after mdns_stop", 0, mdns_is_running(h1))
 	mdns_stop(h1)  -- idempotent
 
-	sequence after_stop = mdns_resolve("euesp-test", 400)
+	sequence after_stop = mdns_resolve("euweb-test", 400)
 	test_equal("resolve returns empty after stop", "", after_stop)
 end if
 
 -- ============================================================================
 -- 3. Explicit IPv4 & .local Suffix Handling
 -- ============================================================================
-integer h2 = mdns_start("esp-custom-ip.local", "10.20.30.40", 60)
+integer h2 = mdns_start("web-custom-ip.local", "10.20.30.40", 60)
 test_true("mdns_start explicit ip succeeds", h2 > 0)
 if h2 > 0 then
-	test_equal("explicit hostname normalized", "esp-custom-ip.local", mdns_get_hostname(h2))
+	test_equal("explicit hostname normalized", "web-custom-ip.local", mdns_get_hostname(h2))
 	test_equal("explicit ip preserved", "10.20.30.40", mdns_get_ip(h2))
-	test_equal("resolve explicit ip", "10.20.30.40", mdns_resolve("esp-custom-ip", 1500))
+	test_equal("resolve explicit ip", "10.20.30.40", mdns_resolve("web-custom-ip", 1500))
 	mdns_stop(h2)
 end if
 

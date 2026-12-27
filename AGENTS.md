@@ -1,14 +1,14 @@
-# AGENTS.md — `eu-esp` (Euphoria Server Pages)
+# AGENTS.md — `eu-web` (Euphoria Web Pages)
 
 ## Project Overview
-- **Project:** **ESP (Euphoria Server Pages)** v1 for `threaded_euphoria` (Linux & Windows).
-- **Goal:** Multi-thread HTTP/1.1 server with classic-ASP-style `.esp` dynamic pages, `multipart/form-data` uploads, `ESP_DEV` hot-reload, `ESP_PROD` in-process worker pool, and single-file portable executable bundling via `"ESP1"` binary overlay appended to `euc` output.
-- **Documentation:** See [docs/ext/esp/README.md](docs/ext/esp/README.md), [docs/ext/esp/ARCHITECTURE.md](docs/ext/esp/ARCHITECTURE.md), [docs/ext/esp/API.md](docs/ext/esp/API.md), and [ROADMAP.md](ROADMAP.md).
+- **Project:** **eu-web (Euphoria Web Pages)** v1 for `threaded_euphoria` (Linux & Windows).
+- **Goal:** Multi-thread HTTP/1.1 server with classic-ASP-style `.eup` dynamic pages, `multipart/form-data` uploads, `WEB_DEV` hot-reload, `WEB_PROD` in-process worker pool, and single-file portable executable bundling via `"WEB1"` binary overlay appended to `euc` output.
+- **Documentation:** See [docs/ext/web/README.md](docs/ext/web/README.md), [docs/ext/web/ARCHITECTURE.md](docs/ext/web/ARCHITECTURE.md), [docs/ext/web/API.md](docs/ext/web/API.md), and [ROADMAP.md](ROADMAP.md).
 - **License:** MIT (Douglas Pereira).
 
 ## Project-Specific Overrides (READ FIRST)
-These rules override the general ecosystem defaults for `eu-esp`:
-1. **No 2-layer API (simple/full):** `SPEC_API_STYLE.md`'s 2-layer progressive-disclosure API pattern does **not** apply to `eu-esp`. Expose one direct, clean public API (`esp/server.e`, `esp/http.e`, `esp/multipart.e`, `esp/compiler.e`, `esp/overlay.e`).
+These rules override the general ecosystem defaults for `eu-web`:
+1. **No 2-layer API (simple/full):** `SPEC_API_STYLE.md`'s 2-layer progressive-disclosure API pattern does **not** apply to `eu-web`. Expose one direct, clean public API (`web/server.e`, `web/http.e`, `web/multipart.e`, `web/compiler.e`, `web/overlay.e`).
 2. **No dummy return discards:** Threaded Euphoria supports calling functions without using their return value. Do **not** write `{} = func(...)`, `_ = func(...)`, or other discard workarounds.
 
 ## Shared Ecosystem Hub
@@ -24,14 +24,14 @@ Reference `/home/doug/eu-ecosystem/` for applicable standards (ignoring the 2-la
 
 ## Planned Repository Structure
 ```text
-esp/
+web/
   server.e      # Multi-thread HTTP/1.1 server, routing, middleware, static ETag/304, graceful shutdown
   http.e        # Request/Response/Upload/Session/App/Utility API (per-thread/request context)
   multipart.e   # Safe multipart/form-data parser with max_upload_bytes and tmp cleanup
-  compiler.e    # .esp -> .e preprocessor and routes_gen.e generator
-  overlay.e     # Binary overlay ("ESP1") packager and runtime reader
+  compiler.e    # .eup -> .e preprocessor and routes_gen.e generator
+  overlay.e     # Binary overlay ("WEB1") packager and runtime reader
 tools/
-  esp_build.ex  # CLI builder for ESP_PROD_BUNDLE single executable
+  web_build.ex  # CLI builder for WEB_PROD_BUNDLE single executable
 demo/           # Full demo app (server.ex, pages/, public/)
 tests/          # Unit and integration tests
 ```
@@ -40,14 +40,14 @@ tests/          # Unit and integration tests
 - Keep dependencies strictly within `threaded_euphoria` stdlib (`std/thread.e`, `std/try.e`, `std/net/socket.e`, etc.).
 - Error isolation: `std/try.e` (`try_call` / `try_proc`) executes a routine inside an isolated OS worker thread under `THREAD_CRASH_ISOLATE`. In `euc` release builds, hardware traps (like unchecked div-by-zero) are omitted unless triggered via `crash()` or `euc -debug`.
 - Ensure Linux and Windows compatibility (path separators, sockets, newline handling).
-- Keep generated artifacts (`.esp_cache/`, `build_gen/`, `tmp/`, `uploads/`) out of Git.
+- Keep generated artifacts (`.eup_cache/`, `build_gen/`, `tmp/`, `uploads/`) out of Git.
 - Known edge case to revisit in Bloco 10: `std/map.e` handles are integer indices into `eumem:ram_space` starting at 1, so `res_json(small_int)` can collide with a live map handle if `map:map(data)` is checked blindly.
 - Never pass binary payloads containing `\0` bytes through `sprintf("%s", ...)` (Euphoria truncates `%s` at NUL); concatenate with `&`.
 - Never return `std/map.e` handles across `thread_create()` / `try_call()` boundaries — always return plain Euphoria sequences.
-- Both `[BUG-014]` (`filesys:move_file(src, dest, 1)` under `euc`) and `[BUG-015]` (`ESP_DEV` worker-thread teardown `signal 11` under `eui`) are fixed in `v4.2.0-threaded.8` (`6fb90b1`); workarounds have been reverted.
+- Both `[BUG-014]` (`filesys:move_file(src, dest, 1)` under `euc`) and `[BUG-015]` (`WEB_DEV` worker-thread teardown `signal 11` under `eui`) are fixed in `v4.2.0-threaded.8` (`6fb90b1`); workarounds have been reverted.
 
 ## Git & Workflow Rules
 - Git identity: `Douglas Pereira <xfox26@gmail.com>`.
-- Remote: `https://github.com/xfox26/eu-esp`.
+- Remote: `https://github.com/xfox26/eu-web`.
 - Default branch: `master`.
-- Before finishing changes, run all unit/integration/edge-case tests (`eutest`), `ESP_DEV` hot-reload, and isolated `ESP_PROD_BUNDLE` binary validation.
+- Before finishing changes, run all unit/integration/edge-case tests (`eutest`), `WEB_DEV` hot-reload, and isolated `WEB_PROD_BUNDLE` binary validation.

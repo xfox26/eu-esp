@@ -1,0 +1,36 @@
+<%@ include "partials/header.eup" %>
+<section class="card">
+	<h1>File Upload</h1>
+	<p class="subtitle">Safe upload via <code>multipart/form-data</code> with filename sanitization and a 10 MB limit.</p>
+
+	<% if equal(req_method(), "POST") then %>
+		<% if req_has_file("file") then %>
+			<%
+				map:map fi = req_file("file")
+				sequence raw_name = map:get(fi, "filename", "")
+				sequence safe_name = web_safe_filename(raw_name)
+				sequence ctype = map:get(fi, "content_type", "application/octet-stream")
+				atom fsize = map:get(fi, "size", 0)
+			%>
+			<% if length(safe_name) = 0 then %>
+				<div class="alert alert-error">Invalid filename.</div>
+			<% elsif req_file_save(fi, "./uploads/" & safe_name) then %>
+				<div class="alert alert-ok">
+					File saved successfully: <strong><%= safe_name %></strong>
+					(<%= fsize %> bytes, <code><%= ctype %></code>)
+				</div>
+			<% else %>
+				<div class="alert alert-error">Failed to save the uploaded file.</div>
+			<% end if %>
+		<% else %>
+			<div class="alert alert-error">No file was uploaded in the <code>file</code> field.</div>
+		<% end if %>
+	<% end if %>
+
+	<form class="upload-form" method="post" action="/upload" enctype="multipart/form-data">
+		<label for="file">Select a file:</label>
+		<input type="file" id="file" name="file" required>
+		<button class="btn" type="submit">Upload</button>
+	</form>
+</section>
+<%@ include "partials/footer.eup" %>

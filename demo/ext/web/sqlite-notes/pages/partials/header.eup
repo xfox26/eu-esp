@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>eu-web + eu-sqlite Notes</title>
+	<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header class="site-header">
+	<div class="container">
+		<a class="brand" href="/">eu-web + SQLite Notes</a>
+		<nav>
+			<a href="/">Notes</a>
+			<a href="/api/notes">JSON API</a>
+		</nav>
+	</div>
+</header>
+<main class="container">

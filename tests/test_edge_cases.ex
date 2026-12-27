@@ -8,7 +8,7 @@ include std/text.e
 include std/convert.e
 include std/error.e
 
-include ext/esp/server.e
+include ext/web/server.e
 
 constant TEST_HOST = "127.0.0.1"
 constant EDGE_PORT = 18971
@@ -126,27 +126,27 @@ end function
 -- 1. Compiler edge cases
 -- ============================================================================
 
-io:write_file(base & "/pages/empty.esp", "", io:BINARY_MODE)
-io:write_file(base & "/pages/html_only.esp", "<h1>Only HTML\r\nLine 2</h1>", io:BINARY_MODE)
-io:write_file(base & "/pages/code_only.esp", "<% res_write(\"code-only\") %>", io:BINARY_MODE)
-io:write_file(base & "/pages/comments.esp",
+io:write_file(base & "/pages/empty.eup", "", io:BINARY_MODE)
+io:write_file(base & "/pages/html_only.eup", "<h1>Only HTML\r\nLine 2</h1>", io:BINARY_MODE)
+io:write_file(base & "/pages/code_only.eup", "<% res_write(\"code-only\") %>", io:BINARY_MODE)
+io:write_file(base & "/pages/comments.eup",
 	"<% -- %> not closing\n /* %> still comment */\n sequence s1 = \"%>\" sequence s2 = `%>` %><%= s1 & s2 %>",
 	io:BINARY_MODE)
-io:write_file(base & "/pages/self.esp", "<%@ include \"self.esp\" %>", io:BINARY_MODE)
-io:write_file(base & "/pages/c1.esp", "<%@ include \"c2.esp\" %>", io:BINARY_MODE)
-io:write_file(base & "/pages/c2.esp", "<%@ include \"c3.esp\" %>", io:BINARY_MODE)
-io:write_file(base & "/pages/c3.esp", "<%@ include \"c1.esp\" %>", io:BINARY_MODE)
-io:write_file(base & "/pages/empty_expr.esp", "<%=   %>", io:BINARY_MODE)
-io:write_file(base & "/pages/bad_dir.esp", "<%@ unknown \"x\" %>", io:BINARY_MODE)
+io:write_file(base & "/pages/self.eup", "<%@ include \"self.eup\" %>", io:BINARY_MODE)
+io:write_file(base & "/pages/c1.eup", "<%@ include \"c2.eup\" %>", io:BINARY_MODE)
+io:write_file(base & "/pages/c2.eup", "<%@ include \"c3.eup\" %>", io:BINARY_MODE)
+io:write_file(base & "/pages/c3.eup", "<%@ include \"c1.eup\" %>", io:BINARY_MODE)
+io:write_file(base & "/pages/empty_expr.eup", "<%=   %>", io:BINARY_MODE)
+io:write_file(base & "/pages/bad_dir.eup", "<%@ unknown \"x\" %>", io:BINARY_MODE)
 
-test_equal("compiler empty.esp", 1, esp_transpile_file(base & "/pages/empty.esp", base & "/empty.e"))
-test_equal("compiler html_only.esp", 1, esp_transpile_file(base & "/pages/html_only.esp", base & "/html_only.e"))
-test_equal("compiler code_only.esp", 1, esp_transpile_file(base & "/pages/code_only.esp", base & "/code_only.e"))
-test_equal("compiler comments + strings with %>", 1, esp_transpile_file(base & "/pages/comments.esp", base & "/comments.e"))
-test_equal("compiler self circular include rejected", 0, esp_transpile_file(base & "/pages/self.esp", base & "/self.e"))
-test_equal("compiler 3-node circular include rejected", 0, esp_transpile_file(base & "/pages/c1.esp", base & "/c1.e"))
-test_equal("compiler empty <%= %> rejected", 0, esp_transpile_file(base & "/pages/empty_expr.esp", base & "/ee.e"))
-test_equal("compiler unknown directive rejected", 0, esp_transpile_file(base & "/pages/bad_dir.esp", base & "/bd.e"))
+test_equal("compiler empty.eup", 1, web_transpile_file(base & "/pages/empty.eup", base & "/empty.e"))
+test_equal("compiler html_only.eup", 1, web_transpile_file(base & "/pages/html_only.eup", base & "/html_only.e"))
+test_equal("compiler code_only.eup", 1, web_transpile_file(base & "/pages/code_only.eup", base & "/code_only.e"))
+test_equal("compiler comments + strings with %>", 1, web_transpile_file(base & "/pages/comments.eup", base & "/comments.e"))
+test_equal("compiler self circular include rejected", 0, web_transpile_file(base & "/pages/self.eup", base & "/self.e"))
+test_equal("compiler 3-node circular include rejected", 0, web_transpile_file(base & "/pages/c1.eup", base & "/c1.e"))
+test_equal("compiler empty <%= %> rejected", 0, web_transpile_file(base & "/pages/empty_expr.eup", base & "/ee.e"))
+test_equal("compiler unknown directive rejected", 0, web_transpile_file(base & "/pages/bad_dir.eup", base & "/bd.e"))
 
 -- ============================================================================
 -- 2. Overlay edge cases
@@ -156,40 +156,40 @@ sequence ov_stub = base & "/ov_stub"
 io:write_file(ov_stub, "BIN", io:BINARY_MODE)
 io:write_file(base & "/public/zero.bin", "", io:BINARY_MODE)
 io:write_file(base & "/public/sub/hello world.txt", "hi space", io:BINARY_MODE)
-test_equal("overlay pack with 0-byte & spaces", 1, esp_overlay_pack(ov_stub, base & "/public"))
-test_equal("overlay load", 1, esp_overlay_load(ov_stub))
-map:map ov_z = esp_overlay_read("/zero.bin")
+test_equal("overlay pack with 0-byte & spaces", 1, web_overlay_pack(ov_stub, base & "/public"))
+test_equal("overlay load", 1, web_overlay_load(ov_stub))
+map:map ov_z = web_overlay_read("/zero.bin")
 test_equal("overlay 0-byte size", 0, map:get(ov_z, "size", -1))
-map:map ov_sp = esp_overlay_read("/sub/hello world.txt")
+map:map ov_sp = web_overlay_read("/sub/hello world.txt")
 test_equal("overlay space filename", "hi space", map:get(ov_sp, "bytes", ""))
-esp_overlay_unload()
+web_overlay_unload()
 
 -- Corrupt offset / index_size variations
 sequence ov_bad1 = base & "/ov_bad1"
-io:write_file(ov_bad1, "XYZESP1" & {0,0,0,0,0,0,0,0} & {99,0,0,0}, io:BINARY_MODE)
-test_equal("overlay corrupt index_size rejected", 0, esp_overlay_load(ov_bad1))
+io:write_file(ov_bad1, "XYZWEB1" & {0,0,0,0,0,0,0,0} & {99,0,0,0}, io:BINARY_MODE)
+test_equal("overlay corrupt index_size rejected", 0, web_overlay_load(ov_bad1))
 
 sequence ov_bad2 = base & "/ov_bad2"
 io:write_file(ov_bad2, "TOO_SHORT", io:BINARY_MODE)
-test_equal("overlay smaller than footer rejected", 0, esp_overlay_load(ov_bad2))
+test_equal("overlay smaller than footer rejected", 0, web_overlay_load(ov_bad2))
 
 -- ============================================================================
 -- 3. Known edge case: res_json(small_int) vs live std/map handle collision
 -- ============================================================================
-esp_ctx_reset()
+web_ctx_reset()
 -- Allocate map handles so slots 1..N exist in eumem:ram_space
 map:map live_m = map:new()
 map:put(live_m, "k", "v")
 res_json(1)
-map:map rj1 = esp_ctx_get_response()
+map:map rj1 = web_ctx_get_response()
 test_equal("res_json(1) does not leak std/map internal table", "1", map:get(rj1, "body", ""))
 -- Verify small_int 0 never collides (map handles are >= 1)
 res_json(0)
-map:map rj0 = esp_ctx_get_response()
+map:map rj0 = web_ctx_get_response()
 test_equal("res_json(0) is numeric 0", "0", map:get(rj0, "body", ""))
 -- Verify large int does not collide
 res_json(999999)
-map:map rjbig = esp_ctx_get_response()
+map:map rjbig = web_ctx_get_response()
 test_equal("res_json(999999) is numeric", "999999", map:get(rjbig, "body", ""))
 
 -- ============================================================================
@@ -201,21 +201,21 @@ sequence mp_zero =
 	"--" & mb & "\r\n" &
 	"Content-Disposition: form-data; name=\"f\"; filename=\"empty.txt\"\r\n\r\n" &
 	"\r\n--" & mb & "--\r\n"
-map:map mz = esp_parse_multipart("multipart/form-data; boundary=" & mb, mp_zero, 100, base & "/uploads_tmp")
+map:map mz = web_parse_multipart("multipart/form-data; boundary=" & mb, mp_zero, 100, base & "/uploads_tmp")
 test_equal("multipart 0-byte file accepted", 1, map:get(mz, "ok", 0))
 sequence mz_files = map:get(map:get(mz, "files", map:new()), "f", {})
 test_equal("multipart 0-byte file size", 0, map:get(mz_files[1], "size", -1))
-esp_multipart_cleanup_paths(map:get(mz, "tmp_paths", {}))
+web_multipart_cleanup_paths(map:get(mz, "tmp_paths", {}))
 
 sequence mp_dots =
 	"--" & mb & "\r\n" &
 	"Content-Disposition: form-data; name=\"f\"; filename=\"../../\"\r\n\r\n" &
 	"data\r\n--" & mb & "--\r\n"
-map:map md = esp_parse_multipart("multipart/form-data; boundary=" & mb, mp_dots, 100, base & "/uploads_tmp")
+map:map md = web_parse_multipart("multipart/form-data; boundary=" & mb, mp_dots, 100, base & "/uploads_tmp")
 test_equal("multipart dot-slash filename sanitized empty", 1, map:get(md, "ok", 0))
 sequence md_files = map:get(map:get(md, "files", map:new()), "f", {})
 test_equal("multipart ../../ filename becomes empty string", "", map:get(md_files[1], "filename", "x"))
-esp_multipart_cleanup_paths(map:get(md, "tmp_paths", {}))
+web_multipart_cleanup_paths(map:get(md, "tmp_paths", {}))
 
 -- ============================================================================
 -- 5. HTTP/1.1 protocol, context leakage, upload crash cleanup & storm
@@ -251,7 +251,7 @@ procedure h_upload_ok()
 		return
 	end if
 	map:map fi = req_file("f")
-	sequence safe = esp_safe_filename(map:get(fi, "filename", ""))
+	sequence safe = web_safe_filename(map:get(fi, "filename", ""))
 	if length(safe) = 0 then
 		safe = "fallback.bin"
 	end if
@@ -279,29 +279,29 @@ map:map cfg = map:new()
 map:put(cfg, "host", TEST_HOST)
 map:put(cfg, "port", EDGE_PORT)
 map:put(cfg, "workers", 4)
-map:put(cfg, "mode", ESP_PROD)
+map:put(cfg, "mode", WEB_PROD)
 map:put(cfg, "static_dir", base & "/public")
 map:put(cfg, "max_body_bytes", 1024)
 map:put(cfg, "max_upload_bytes", 512)
 map:put(cfg, "upload_tmp_dir", base & "/uploads_tmp")
 
-integer srv = esp_create(cfg)
-esp_route(srv, "GET", "/echo", routine_id("h_echo_hdr"))
-esp_route(srv, "GET", "/leak", routine_id("h_set_leak_marker"))
-esp_route(srv, "GET", "/clean", routine_id("h_clean_check"))
-esp_route(srv, "POST", "/upload-crash", routine_id("h_upload_crash"))
-esp_route(srv, "POST", "/upload-ok", routine_id("h_upload_ok"))
-esp_route(srv, "GET", "/race-inc", routine_id("h_race_inc"))
-esp_route(srv, "GET", "/sess-set", routine_id("h_sess_set_key"))
-esp_route(srv, "GET", "/sess-get", routine_id("h_sess_get_pair"))
+integer srv = web_create(cfg)
+web_route(srv, "GET", "/echo", routine_id("h_echo_hdr"))
+web_route(srv, "GET", "/leak", routine_id("h_set_leak_marker"))
+web_route(srv, "GET", "/clean", routine_id("h_clean_check"))
+web_route(srv, "POST", "/upload-crash", routine_id("h_upload_crash"))
+web_route(srv, "POST", "/upload-ok", routine_id("h_upload_ok"))
+web_route(srv, "GET", "/race-inc", routine_id("h_race_inc"))
+web_route(srv, "GET", "/sess-set", routine_id("h_sess_set_key"))
+web_route(srv, "GET", "/sess-get", routine_id("h_sess_get_pair"))
 
 procedure run_edge_srv(integer s)
-	esp_start(s)
+	web_start(s)
 end procedure
 
 atom stid = thread_create(routine_id("run_edge_srv"), {srv}, 1)
 for i = 1 to 100 do
-	if esp_server_is_running(srv) then exit end if
+	if web_server_is_running(srv) then exit end if
 	thread_sleep(0.02)
 end for
 
@@ -394,7 +394,7 @@ test_equal("first-time app_inc race exact", STORM_T * 5, app_get("first_race", -
 test_equal("storm zero orphan tmp files", 0, count_dir_files(base & "/uploads_tmp"))
 test_equal("storm all 60 uploads saved uniquely", STORM_T * 5, count_dir_files(base & "/uploads_saved"))
 
--- Concurrent session_set on distinct keys under same ESP_SID
+-- Concurrent session_set on distinct keys under same WEB_SID
 function sess_worker(integer which)
 	sequence kv = "k1=v1"
 	if which = 2 then kv = "k2=v2" end if
@@ -405,7 +405,7 @@ function sess_worker(integer which)
 		v = "v2"
 	end if
 	sequence r = raw_http(EDGE_PORT,
-		sprintf("GET /sess-set?k=%s&v=%s HTTP/1.1\r\nHost: x\r\nCookie: ESP_SID=sharedsid123\r\n\r\n", {k, v}))
+		sprintf("GET /sess-set?k=%s&v=%s HTTP/1.1\r\nHost: x\r\nCookie: WEB_SID=sharedsid123\r\n\r\n", {k, v}))
 	return r[1] = 200
 end function
 
@@ -413,10 +413,10 @@ atom sw1 = thread_create(routine_id("sess_worker"), {1}, 1)
 atom sw2 = thread_create(routine_id("sess_worker"), {2}, 1)
 thread_join(sw1)
 thread_join(sw2)
-sequence sg = raw_http(EDGE_PORT, "GET /sess-get HTTP/1.1\r\nHost: x\r\nCookie: ESP_SID=sharedsid123\r\n\r\n")
+sequence sg = raw_http(EDGE_PORT, "GET /sess-get HTTP/1.1\r\nHost: x\r\nCookie: WEB_SID=sharedsid123\r\n\r\n")
 test_equal("concurrent session_set preserves both keys", "v1:v2", sg[3])
 
-esp_stop(srv)
+web_stop(srv)
 thread_join(stid)
 
 test_report()

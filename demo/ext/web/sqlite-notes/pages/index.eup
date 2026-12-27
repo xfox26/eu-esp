@@ -1,0 +1,90 @@
+<%@ include "partials/header.eup" %>
+<%
+	include std/text.e
+	include ext/sqlite/sqlite.e
+
+	sequence db_path = app_get("db_path", "data/notes.db")
+	sequence q = text:trim(req_query("q", ""))
+	sequence db_err = ""
+	object rows = {}
+
+	atom db = db_open(db_path)
+	if db = 0 then
+		res_status(500)
+		db_err = "Failed to open SQLite database: " & db_errmsg()
+	else
+		if length(q) > 0 then
+			sequence pattern = "%" & q & "%"
+			rows = db_query(db,
+				"SELECT id, title, body, created_at FROM notes " &
+				"WHERE title LIKE ? OR body LIKE ? ORDER BY id DESC",
+				{pattern, pattern})
+		else
+			rows = db_query(db,
+				"SELECT id, title, body, created_at FROM notes ORDER BY id DESC")
+		end if
+		db_close(db)
+
+		if atom(rows) then
+			res_status(500)
+			db_err = "SQLite query failed."
+			rows = {}
+		end if
+	end if
+%>
+
+<% if length(db_err) > 0 then %>
+	<section class="card">
+		<h1>Database Error</h1>
+		<p class="muted"><%= db_err %></p>
+	</section>
+<% else %>
+	<section class="card">
+		<h1>New Note</h1>
+		<form class="note-form" method="post" action="/notes">
+			<input type="text" name="title" placeholder="Title" required maxlength="120">
+			<textarea name="body" rows="3" placeholder="Write a note..."></textarea>
+			<button class="btn" type="submit">Save Note</button>
+		</form>
+	</section>
+
+	<section class="card">
+		<div class="list-header">
+			<h2>Saved Notes (<%= length(rows) %>)</h2>
+			<form class="search-form" method="get" action="/">
+				<input type="text" name="q" placeholder="Search..." value="<%= q %>">
+				<button class="btn btn-secondary" type="submit">Search</button>
+				<% if length(q) > 0 then %>
+					<a class="btn btn-secondary" href="/">Clear</a>
+				<% end if %>
+			</form>
+		</div>
+
+		<% if length(rows) = 0 then %>
+			<p class="muted">No notes found.</p>
+		<% else %>
+			<% for i = 1 to length(rows) do %>
+				<%
+					sequence r = rows[i]
+					atom nid = r[1]
+					sequence title = r[2]
+					sequence body = r[3]
+					sequence created_at = r[4]
+				%>
+				<article class="note">
+					<div class="note-head">
+						<h3><%= title %></h3>
+						<span class="muted"><%= created_at %></span>
+					</div>
+					<% if length(body) > 0 then %>
+						<p><%= body %></p>
+					<% end if %>
+					<form method="post" action="/notes/<%= nid %>/delete">
+						<button class="btn btn-danger btn-sm" type="submit">Delete</button>
+					</form>
+				</article>
+			<% end for %>
+		<% end if %>
+	</section>
+<% end if %>
+<%@ include "partials/footer.eup" %>

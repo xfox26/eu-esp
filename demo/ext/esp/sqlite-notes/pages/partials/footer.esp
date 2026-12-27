@@ -1,8 +1,0 @@
-</main>
-<footer class="site-footer">
-	<div class="container">
-		Powered by eu-esp + eu-sqlite (SQLite <%= db_version() %>)
-	</div>
-</footer>
-</body>
-</html>

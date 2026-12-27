@@ -4,7 +4,7 @@ include std/io.e
 include std/filesys.e
 include std/thread.e
 
-include ext/esp/http.e
+include ext/web/http.e
 
 function find_hdr(sequence hdrs, sequence name)
 	for i = 1 to length(hdrs) do
@@ -40,24 +40,24 @@ test_equal("url_decode invalid percent preserved", "100%ZZ%", url_decode("100%ZZ
 test_equal("url_decode lowercase hex", "<>", url_decode("%3c%3e"))
 
 -- ============================================================================
--- 3. esp_safe_filename
+-- 3. web_safe_filename
 -- ============================================================================
-test_equal("safe_filename unix traversal", "passwd", esp_safe_filename("../../etc/passwd"))
-test_equal("safe_filename windows traversal", "cmd.exe", esp_safe_filename("..\\..\\windows\\system32\\cmd.exe"))
-test_equal("safe_filename windows drive path", "report.pdf", esp_safe_filename("C:\\Users\\bob\\report.pdf"))
-test_equal("safe_filename invalid chars", "a_b_c_d_e_f_g.txt", esp_safe_filename("a<b>c:d\"e|f?g.txt"))
-test_equal("safe_filename nul byte", "evil_.txt", esp_safe_filename("evil\0.txt"))
-test_equal("safe_filename dots only", "", esp_safe_filename(".."))
-test_equal("safe_filename single dot", "", esp_safe_filename("."))
-test_equal("safe_filename trailing slash", "", esp_safe_filename("../../"))
-test_equal("safe_filename empty", "", esp_safe_filename(""))
-test_equal("safe_filename win reserved CON", "_CON.txt", esp_safe_filename("CON.txt"))
-test_equal("safe_filename win reserved nul", "_nul", esp_safe_filename("nul"))
-test_equal("safe_filename leading dots trimmed", "secret", esp_safe_filename("...secret..."))
-test_equal("safe_filename internal double dot", "a_b.txt", esp_safe_filename("a..b.txt"))
+test_equal("safe_filename unix traversal", "passwd", web_safe_filename("../../etc/passwd"))
+test_equal("safe_filename windows traversal", "cmd.exe", web_safe_filename("..\\..\\windows\\system32\\cmd.exe"))
+test_equal("safe_filename windows drive path", "report.pdf", web_safe_filename("C:\\Users\\bob\\report.pdf"))
+test_equal("safe_filename invalid chars", "a_b_c_d_e_f_g.txt", web_safe_filename("a<b>c:d\"e|f?g.txt"))
+test_equal("safe_filename nul byte", "evil_.txt", web_safe_filename("evil\0.txt"))
+test_equal("safe_filename dots only", "", web_safe_filename(".."))
+test_equal("safe_filename single dot", "", web_safe_filename("."))
+test_equal("safe_filename trailing slash", "", web_safe_filename("../../"))
+test_equal("safe_filename empty", "", web_safe_filename(""))
+test_equal("safe_filename win reserved CON", "_CON.txt", web_safe_filename("CON.txt"))
+test_equal("safe_filename win reserved nul", "_nul", web_safe_filename("nul"))
+test_equal("safe_filename leading dots trimmed", "secret", web_safe_filename("...secret..."))
+test_equal("safe_filename internal double dot", "a_b.txt", web_safe_filename("a..b.txt"))
 
 sequence long_name = repeat('x', 250) & ".png"
-sequence safe_long = esp_safe_filename(long_name)
+sequence safe_long = web_safe_filename(long_name)
 test_true("safe_filename max length enforced", length(safe_long) <= 200)
 test_equal("safe_filename preserves extension", ".png", safe_long[$ - 3 .. $])
 
@@ -77,7 +77,7 @@ map:put(p, "id", "99")
 map:put(p, "shared", "from_param")
 
 map:map h = map:new()
-map:put(h, "User-Agent", "ESP-Test/1.0")
+map:put(h, "User-Agent", "WEB-Test/1.0")
 map:put(h, "X-Custom", "abc")
 
 map:map ck = map:new()
@@ -94,7 +94,7 @@ map:put(req, "cookies", ck)
 map:put(req, "body", "raw-body-data")
 map:put(req, "ip", "10.0.0.5")
 
-esp_ctx_set_request(req)
+web_ctx_set_request(req)
 test_equal("req_method upper", "POST", req_method())
 test_equal("req_path", "/items/99", req_path())
 test_equal("req_query hit", "<script>", req_query("name"))
@@ -103,7 +103,7 @@ test_equal("req_form hit", "a@b.com", req_form("email"))
 test_equal("req_param priority route>query>form", "from_param", req_param("shared"))
 test_equal("req_param query fallback", "<script>", req_param("name"))
 test_equal("req_param form fallback", "a@b.com", req_param("email"))
-test_equal("req_header case-insensitive", "ESP-Test/1.0", req_header("user-agent"))
+test_equal("req_header case-insensitive", "WEB-Test/1.0", req_header("user-agent"))
 test_equal("req_header mixed case", "abc", req_header("x-CUSTOM"))
 test_equal("req_cookie hit", "dark", req_cookie("theme"))
 test_equal("req_body", "raw-body-data", req_body())
@@ -114,7 +114,7 @@ res_write("hello ")
 res_write_escaped("<b>&</b>")
 res_writeln("!")
 res_status(201)
-res_header("X-Powered-By", "ESP")
+res_header("X-Powered-By", "eu-web")
 map:map copts = map:new()
 map:put(copts, "path", "/app")
 map:put(copts, "max_age", 3600)
@@ -123,17 +123,17 @@ map:put(copts, "secure", 1)
 map:put(copts, "same_site", "Strict")
 res_cookie("tok", "a b", copts)
 
-map:map rsnap = esp_ctx_get_response()
+map:map rsnap = web_ctx_get_response()
 test_equal("res_status", 201, map:get(rsnap, "status", 0))
 test_equal("res_body", "hello &lt;b&gt;&amp;&lt;/b&gt;!\n", map:get(rsnap, "body", ""))
-test_equal("res_header", "ESP", find_hdr(map:get(rsnap, "headers", {}), "X-Powered-By"))
+test_equal("res_header", "eu-web", find_hdr(map:get(rsnap, "headers", {}), "X-Powered-By"))
 test_equal("res_cookie",
 	{"tok=a%20b; Path=/app; Max-Age=3600; SameSite=Strict; Secure; HttpOnly"},
 	map:get(rsnap, "cookies", {}))
 
 -- res_clear
 res_clear()
-rsnap = esp_ctx_get_response()
+rsnap = web_ctx_get_response()
 test_equal("res_clear empties body", "", map:get(rsnap, "body", "x"))
 
 -- res_json with map and raw json string and plain string
@@ -141,19 +141,19 @@ map:map jm = map:new()
 map:put(jm, "ok", 1)
 map:put(jm, "msg", "hi \"all\"")
 res_json(jm, 200)
-rsnap = esp_ctx_get_response()
+rsnap = web_ctx_get_response()
 test_equal("res_json content-type", "application/json; charset=utf-8",
 	find_hdr(map:get(rsnap, "headers", {}), "Content-Type"))
 test_true("res_json map ok", match("\"ok\":1", map:get(rsnap, "body", "")) > 0)
 test_true("res_json map escaped msg", match("\"msg\":\"hi \\\"all\\\"\"", map:get(rsnap, "body", "")) > 0)
 
 res_json("{\"raw\":true}", 202)
-rsnap = esp_ctx_get_response()
+rsnap = web_ctx_get_response()
 test_equal("res_json raw status", 202, map:get(rsnap, "status", 0))
 test_equal("res_json raw body", "{\"raw\":true}", map:get(rsnap, "body", ""))
 
 res_json("plain text")
-rsnap = esp_ctx_get_response()
+rsnap = web_ctx_get_response()
 test_equal("res_json plain string quoted", "\"plain text\"", map:get(rsnap, "body", ""))
 
 -- res_end stops subsequent writes
@@ -163,18 +163,18 @@ res_end()
 res_write("second")
 res_writeln("third")
 res_status(418)
-rsnap = esp_ctx_get_response()
+rsnap = web_ctx_get_response()
 test_equal("res_end preserves body", "first", map:get(rsnap, "body", ""))
 test_equal("res_end preserves status", 200, map:get(rsnap, "status", 0))
-test_equal("res_end flag", 1, esp_ctx_is_ended())
+test_equal("res_end flag", 1, web_ctx_is_ended())
 
 -- res_redirect
-esp_ctx_reset()
+web_ctx_reset()
 res_redirect("/login", 303)
-rsnap = esp_ctx_get_response()
+rsnap = web_ctx_get_response()
 test_equal("res_redirect status", 303, map:get(rsnap, "status", 0))
 test_equal("res_redirect location", "/login", find_hdr(map:get(rsnap, "headers", {}), "Location"))
-test_equal("res_redirect ended", 1, esp_ctx_is_ended())
+test_equal("res_redirect ended", 1, web_ctx_is_ended())
 
 -- ============================================================================
 -- 5. Upload helpers & cleanup
@@ -205,8 +205,8 @@ map:put(u2, "tmp_path", f2_tmp)
 map:map uploads = map:new()
 map:put(uploads, "doc", {u1, u2})
 
-esp_ctx_reset()
-esp_ctx_set_uploads(uploads)
+web_ctx_reset()
+web_ctx_set_uploads(uploads)
 test_equal("req_has_file true", 1, req_has_file("doc"))
 test_equal("req_has_file false", 0, req_has_file("other"))
 test_equal("req_file missing returns 0", 0, req_file("other"))
@@ -216,7 +216,7 @@ test_equal("req_file_save succeeds", 1, req_file_save(u1, f1_dest))
 test_equal("req_file_save second fails", 0, req_file_save(u1, f1_dest & ".2"))
 test_equal("saved file exists with bytes", bin_data, io:read_file(f1_dest, io:BINARY_MODE))
 
-esp_ctx_cleanup_uploads()
+web_ctx_cleanup_uploads()
 test_equal("cleanup preserves saved file", 1, filesys:file_exists(f1_dest))
 test_equal("cleanup removes unsaved tmp", 0, filesys:file_exists(f2_tmp))
 
@@ -226,29 +226,29 @@ filesys:delete_file(f1_dest)
 -- ============================================================================
 -- 6. Session isolation
 -- ============================================================================
-esp_ctx_reset()
+web_ctx_reset()
 session_set("user", "alice")
 session_set("role", "admin")
-sequence sid1 = esp_ctx_get_session_id()
+sequence sid1 = web_ctx_get_session_id()
 test_true("session creates non-empty id", length(sid1) > 0)
-rsnap = esp_ctx_get_response()
+rsnap = web_ctx_get_response()
 sequence cks1 = map:get(rsnap, "cookies", {})
-test_true("session emits ESP_SID cookie",
-	length(cks1) = 1 and match("ESP_SID=" & sid1, cks1[1]) = 1)
+test_true("session emits WEB_SID cookie",
+	length(cks1) = 1 and match("WEB_SID=" & sid1, cks1[1]) = 1)
 
-esp_ctx_reset()
+web_ctx_reset()
 test_equal("new empty context has no session", 0, session_get("user", 0))
 session_set("user", "bob")
-sequence sid2 = esp_ctx_get_session_id()
+sequence sid2 = web_ctx_get_session_id()
 test_true("different sessions get distinct ids", not equal(sid1, sid2))
 
-esp_ctx_reset()
-esp_ctx_set_session_id(sid1)
+web_ctx_reset()
+web_ctx_set_session_id(sid1)
 test_equal("session1 user intact", "alice", session_get("user"))
 test_equal("session1 role intact", "admin", session_get("role"))
 session_destroy()
 test_equal("session1 destroyed", 0, session_get("user", 0))
-rsnap = esp_ctx_get_response()
+rsnap = web_ctx_get_response()
 sequence cks2 = map:get(rsnap, "cookies", {})
 test_true("session destroy expires cookie",
 	length(cks2) = 1 and match("Max-Age=0", cks2[1]) > 0)
@@ -256,8 +256,8 @@ test_true("session destroy expires cookie",
 -- ============================================================================
 -- 7. App shared state & multi-thread atomic app_inc + thread context isolation
 -- ============================================================================
-app_set("app_name", "ESP-Test")
-test_equal("app_get string", "ESP-Test", app_get("app_name"))
+app_set("app_name", "WEB-Test")
+test_equal("app_get string", "WEB-Test", app_get("app_name"))
 test_equal("app_get default", "none", app_get("unknown", "none"))
 
 constant NUM_THREADS = 8
@@ -265,12 +265,12 @@ constant ITERS_PER_THREAD = 250
 
 function inc_worker(integer iters)
 	-- Verify per-thread request context isolation inside worker
-	esp_ctx_reset()
+	web_ctx_reset()
 	res_write(sprintf("worker-%d", thread_self()))
 	for i = 1 to iters do
 		app_inc("hits", 1)
 	end for
-	return map:get(esp_ctx_get_response(), "body", "")
+	return map:get(web_ctx_get_response(), "body", "")
 end function
 
 sequence tids = repeat(0, NUM_THREADS)

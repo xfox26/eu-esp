@@ -1,0 +1,33 @@
+<%@ include "partials/header.eup" %>
+<%
+	sequence name = req_query("name", "Visitor")
+	atom visits = app_inc("visits", 1)
+	atom sess_visits = session_get("user_visits", 0) + 1
+	session_set("user_visits", sess_visits)
+%>
+<section class="card">
+	<h1>Hello, <%= name %>!</h1>
+	<p class="subtitle">Dynamic page rendered with <code>.eup</code> (automatic HTML escaping against XSS).</p>
+
+	<div class="stats">
+		<div class="stat">
+			<span class="stat-label">Global visits (<code>app_inc</code>)</span>
+			<span class="stat-value" id="global-visits"><%= visits %></span>
+		</div>
+		<div class="stat">
+			<span class="stat-label">Session visits</span>
+			<span class="stat-value"><%= sess_visits %></span>
+		</div>
+		<div class="stat">
+			<span class="stat-label">Method / IP</span>
+			<span class="stat-value"><%= req_method() %> / <%= req_ip() %></span>
+		</div>
+	</div>
+
+	<div class="actions">
+		<a class="btn" href="/?name=%3Cscript%3Ealert(1)%3C%2Fscript%3E">Test XSS escape</a>
+		<a class="btn btn-secondary" href="/upload">Go to Upload</a>
+		<a class="btn btn-danger" href="/crash">Simulate Crash (HTTP 500)</a>
+	</div>
+</section>
+<%@ include "partials/footer.eup" %>

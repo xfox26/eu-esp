@@ -1,5 +1,5 @@
-# ESP generated/runtime directories
-.esp_cache/
+# eu-web generated/runtime directories
+.eup_cache/
 build_gen/
 tmp/
 uploads/

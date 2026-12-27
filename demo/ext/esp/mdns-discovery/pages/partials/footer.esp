@@ -1,8 +1,0 @@
-</main>
-<footer class="site-footer">
-	<div class="container">
-		Powered by eu-esp + ext/esp/mdns.e (RFC 6762 / RFC 6763 on std/net/socket.e)
-	</div>
-</footer>
-</body>
-</html>

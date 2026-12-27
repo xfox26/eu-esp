@@ -56,21 +56,21 @@ jobs:
             "./tmp/bin/${t}"
           done
 
-      - name: Build & smoke-test single-executable demo (ESP_PROD_BUNDLE + ESP1 overlay)
+      - name: Build & smoke-test single-executable demo (WEB_PROD_BUNDLE + WEB1 overlay)
         run: |
           mkdir -p tmp
-          eui tools/esp_build.ex demo/ext/esp/simple-server -o tmp/demo_esp
-          MAGIC=$(tail -c 16 tmp/demo_esp | head -c 4)
-          test "$MAGIC" = "ESP1"
+          eui tools/web_build.ex demo/ext/web/simple-server -o tmp/demo_web
+          MAGIC=$(tail -c 16 tmp/demo_web | head -c 4)
+          test "$MAGIC" = "WEB1"
 
-          rm -rf /tmp/esp_isolated_test
-          mkdir -p /tmp/esp_isolated_test
-          cp tmp/demo_esp /tmp/esp_isolated_test/demo_esp
-          chmod +x /tmp/esp_isolated_test/demo_esp
+          rm -rf /tmp/web_isolated_test
+          mkdir -p /tmp/web_isolated_test
+          cp tmp/demo_web /tmp/web_isolated_test/demo_web
+          chmod +x /tmp/web_isolated_test/demo_web
 
-          (cd /tmp/esp_isolated_test && ./demo_esp --port 18991 --workers 4 > server.log 2>&1) &
+          (cd /tmp/web_isolated_test && ./demo_web --port 18991 --workers 4 > server.log 2>&1) &
           SRV_PID=$!
-          trap 'kill $SRV_PID 2>/dev/null || true; wait $SRV_PID 2>/dev/null || true; rm -rf /tmp/esp_isolated_test' EXIT
+          trap 'kill $SRV_PID 2>/dev/null || true; wait $SRV_PID 2>/dev/null || true; rm -rf /tmp/web_isolated_test' EXIT
 
           for i in $(seq 1 40); do
             curl -sS http://127.0.0.1:18991/css/style.css >/dev/null 2>&1 && break

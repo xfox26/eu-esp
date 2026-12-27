@@ -1,5 +1,7 @@
 # Edge-Case & Benchmark Report — `eu-esp` v1 (Block 10)
 
+> **Note:** This benchmark was recorded when the project was named `eu-esp` (before renaming to `eu-web` / `Euphoria Web Pages` in `v0.2.0`).
+
 > Real results collected with `threaded_euphoria v4.2.0-threaded.8` (`6fb90b1`), translated with `euc` release (`linux-x64`, 8 logical CPUs, WSL2).
 
 ---
