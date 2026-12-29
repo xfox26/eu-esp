@@ -5,7 +5,7 @@
 -- In `WEB_PROD`, each worker thread inherits its own isolated snapshot of all
 -- module-level request/response variables when spawned by `thread_create()`,
 -- so per-request context requires zero locking. Application and session
--- stores use shared handles (`smap_create`, `shared_create`, `mutex_create`)
+-- stores use shared handles (`syncmap:new`, `shared_create`, `mutex_create`)
 -- initialized on the main thread before workers start.
 
 namespace web_http
@@ -18,7 +18,7 @@ include std/io.e
 include std/hash.e
 include std/types.e
 include std/thread.e
-include std/sync/map.e
+include std/syncmap.e
 
 constant HEX_DIGITS = "0123456789ABCDEF"
 constant SAFE_FILENAME_MAX = 200
@@ -32,10 +32,10 @@ constant WIN_RESERVED_NAMES = {
 -- Shared cross-thread state (handles created on main thread before workers)
 -- ============================================================================
 
-sequence g_app_store = smap_create()
-sequence g_app_counters = smap_create()
+sequence g_app_store = syncmap:new()
+sequence g_app_counters = syncmap:new()
 atom g_app_init_mtx = mutex_create()
-sequence g_sessions = smap_create()
+sequence g_sessions = syncmap:new()
 atom g_session_mtx = mutex_create()
 atom g_sid_counter = shared_create(0)
 
@@ -933,7 +933,7 @@ public function session_get(object key, object def = 0)
 	if length(ctx_session_id) = 0 then
 		return def
 	end if
-	object pairs = smap_get(g_sessions, ctx_session_id, 0)
+	object pairs = syncmap:get(g_sessions, ctx_session_id, 0)
 	if atom(pairs) then
 		return def
 	end if
@@ -953,7 +953,7 @@ public procedure session_set(object key, object val)
 		ctx_session_destroyed = 0
 	end if
 	mutex_lock(g_session_mtx)
-	object pairs = smap_get(g_sessions, ctx_session_id, {})
+	object pairs = syncmap:get(g_sessions, ctx_session_id, {})
 	if atom(pairs) then
 		pairs = {}
 	end if
@@ -963,7 +963,7 @@ public procedure session_set(object key, object val)
 	else
 		pairs = append(pairs, {key, val})
 	end if
-	smap_set(g_sessions, ctx_session_id, pairs)
+	syncmap:put(g_sessions, ctx_session_id, pairs)
 	mutex_unlock(g_session_mtx)
 end procedure
 
@@ -971,7 +971,7 @@ end procedure
 -- Destroy the current client session and expire its `WEB_SID` cookie.
 public procedure session_destroy()
 	if length(ctx_session_id) > 0 then
-		smap_delete(g_sessions, ctx_session_id)
+		syncmap:remove(g_sessions, ctx_session_id)
 		ctx_session_destroyed = 1
 		ctx_session_dirty = 0
 	end if
@@ -980,51 +980,51 @@ end procedure
 --**
 -- Retrieve an application-wide shared value, or `def` if missing.
 public function app_get(object key, object def = 0)
-	object sv = smap_get(g_app_counters, key, 0)
+	object sv = syncmap:get(g_app_counters, key, 0)
 	if not equal(sv, 0) then
 		return shared_get(sv)
 	end if
-	return smap_get(g_app_store, key, def)
+	return syncmap:get(g_app_store, key, def)
 end function
 
 --**
 -- Store an application-wide shared value visible to all worker threads.
 public procedure app_set(object key, object val)
-	object sv = smap_get(g_app_counters, key, 0)
+	object sv = syncmap:get(g_app_counters, key, 0)
 	if not equal(sv, 0) then
 		if atom(val) then
 			shared_set(sv, val)
 			return
 		end if
 		mutex_lock(g_app_init_mtx)
-		smap_set(g_app_store, key, val)
-		smap_delete(g_app_counters, key)
+		syncmap:put(g_app_store, key, val)
+		syncmap:remove(g_app_counters, key)
 		mutex_unlock(g_app_init_mtx)
 		return
 	end if
-	smap_set(g_app_store, key, val)
+	syncmap:put(g_app_store, key, val)
 end procedure
 
 --**
 -- Atomically increment an application-wide numeric counter by `delta` (default `1`)
 -- using `std/thread.e:shared_add()` and return the updated value.
 public function app_inc(object key, atom delta = 1)
-	object sv = smap_get(g_app_counters, key, 0)
+	object sv = syncmap:get(g_app_counters, key, 0)
 	if not equal(sv, 0) then
 		return shared_add(sv, delta)
 	end if
 
 	mutex_lock(g_app_init_mtx)
-	sv = smap_get(g_app_counters, key, 0)
+	sv = syncmap:get(g_app_counters, key, 0)
 	if equal(sv, 0) then
-		object cur = smap_get(g_app_store, key, 0)
+		object cur = syncmap:get(g_app_store, key, 0)
 		atom start_val = 0
 		if atom(cur) then
 			start_val = cur
 		end if
 		sv = shared_create(start_val)
-		smap_set(g_app_counters, key, sv)
-		smap_delete(g_app_store, key)
+		syncmap:put(g_app_counters, key, sv)
+		syncmap:remove(g_app_store, key)
 	end if
 	mutex_unlock(g_app_init_mtx)
 	return shared_add(sv, delta)
@@ -1039,7 +1039,7 @@ end function
 public function web_session_export_current()
 	object pairs = {}
 	if length(ctx_session_id) > 0 and not ctx_session_destroyed then
-		object cur = smap_get(g_sessions, ctx_session_id, {})
+		object cur = syncmap:get(g_sessions, ctx_session_id, {})
 		if sequence(cur) then
 			pairs = cur
 		end if
@@ -1054,9 +1054,9 @@ public procedure web_session_apply(sequence sid, integer destroyed, sequence pai
 		return
 	end if
 	if destroyed then
-		smap_delete(g_sessions, sid)
+		syncmap:remove(g_sessions, sid)
 	else
-		smap_set(g_sessions, sid, pairs)
+		syncmap:put(g_sessions, sid, pairs)
 	end if
 end procedure
 
@@ -1064,16 +1064,16 @@ end procedure
 -- Export all application-wide keys and values as `{ {key, val}, ... }`.
 public function web_app_export_all()
 	sequence out = {}
-	sequence ckeys = smap_keys(g_app_counters)
+	sequence ckeys = syncmap:keys(g_app_counters)
 	for i = 1 to length(ckeys) do
-		object sv = smap_get(g_app_counters, ckeys[i], 0)
+		object sv = syncmap:get(g_app_counters, ckeys[i], 0)
 		if not equal(sv, 0) then
 			out = append(out, {ckeys[i], shared_get(sv)})
 		end if
 	end for
-	sequence skeys = smap_keys(g_app_store)
+	sequence skeys = syncmap:keys(g_app_store)
 	for i = 1 to length(skeys) do
-		out = append(out, {skeys[i], smap_get(g_app_store, skeys[i], 0)})
+		out = append(out, {skeys[i], syncmap:get(g_app_store, skeys[i], 0)})
 	end for
 	return out
 end function

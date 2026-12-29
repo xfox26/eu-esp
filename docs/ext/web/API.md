@@ -80,7 +80,7 @@ uploads, and `html_escape` / `url_encode` / `url_decode` / `web_safe_filename`).
 In `WEB_PROD`, each worker thread inherits its own isolated snapshot of all
 module-level request/response variables when spawned by `thread_create()`,
 so per-request context requires zero locking. Application and session
-stores use shared handles (`smap_create`, `shared_create`, `mutex_create`)
+stores use shared handles (`syncmap:new`, `shared_create`, `mutex_create`)
 initialized on the main thread before workers start.
 
 ### Routines

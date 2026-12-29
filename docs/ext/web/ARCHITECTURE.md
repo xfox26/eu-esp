@@ -101,7 +101,7 @@ sequenceDiagram
 
 ## 4. Threading Model & Fault Isolation
 
-In **Threaded Euphoria**, every thread created by `thread_create()` receives an **isolated snapshot** of all global and module-level variables from its parent thread — while **C-level handles** (`shared_create`, `mutex_create`, `chan_create`, `shared_freeze`, `smap_create`) are shared across all threads.
+In **Threaded Euphoria**, every thread created by `thread_create()` receives an **isolated snapshot** of all global and module-level variables from its parent thread — while **C-level handles** (`shared_create`, `mutex_create`, `chan_create`, `shared_freeze`, `syncmap:new`) are shared across all threads.
 
 eu-web turns this into a clean concurrency architecture:
 
@@ -111,8 +111,8 @@ eu-web turns this into a clean concurrency architecture:
 | Small `"WEB1"` overlay assets | `shared_freeze()` | **No** | Immutable shared memory (*lock-free*) across all workers. |
 | Large `"WEB1"` overlay assets | Disk (`open` + `seek` + `get_bytes`) | **No** | Each read opens its own file descriptor; zero offset contention. |
 | `app_inc(key, delta)` | `shared_var` (`shared_add()`) | **Atomic** | Calls `shared_add()` directly after double-checked first-time creation under `g_app_init_mtx`. |
-| `app_get` / `app_set` | `std/sync/map.e` (16 shards) | **Sharded** | Low contention across concurrent workers. |
-| `session_*` | `std/sync/map.e` + `g_session_mtx` | **Short mutex** | Serializes read-modify-write when two concurrent requests share the **same** `WEB_SID`. |
+| `app_get` / `app_set` | `std/syncmap.e` (16 shards) | **Sharded** | Low contention across concurrent workers. |
+| `session_*` | `std/syncmap.e` + `g_session_mtx` | **Short mutex** | Serializes read-modify-write when two concurrent requests share the **same** `WEB_SID`. |
 
 ### Cross-Thread Rule for `std/map.e`
 
