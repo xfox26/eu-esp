@@ -10,9 +10,9 @@ permissions:
   contents: read
 
 env:
-  TEU_TAG: v4.2.0-threaded.10
-  TEU_LINUX_X64_ASSET: threaded-euphoria-4.2.0-linux-x64-6a50271.tar.gz
-  TEU_WIN_X64_ASSET: threaded-euphoria-4.2.0-windows-x64-6a50271.zip
+  TEU_TAG: v4.2.0-threaded.11
+  TEU_LINUX_X64_ASSET: threaded-euphoria-4.2.0-linux-x64-dbe55e1.tar.gz
+  TEU_WIN_X64_ASSET: threaded-euphoria-4.2.0-windows-x64-dbe55e1.zip
 
 jobs:
   linux-x64:
