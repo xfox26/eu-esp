@@ -1,10 +1,10 @@
 # eu-web Documentation
 
-**eu-web (Euphoria Web Pages)** v1 is a multi-thread HTTP/1.1 server and classic-ASP-style `.eup` dynamic page engine for [Threaded Euphoria](https://github.com/xfox26/threaded_euphoria) (Linux & Windows).
+**eu-web (Euphoria Web Pages)** v1 is a multi-thread HTTP/1.1 server and classic-ASP-style `.eup` dynamic page engine for [Euphoria MT](https://github.com/xfox26/EuphoriaMT) (Linux & Windows).
 
 ## Highlights
 
-- **Single direct API** matching the project design (zero external dependencies beyond `threaded_euphoria` stdlib).
+- **Single direct API** matching the project design (zero external dependencies beyond `EuphoriaMT` stdlib).
 - **`.eup` template compiler:** `<% %>`, `<%= %>` (automatic XSS escaping), `<%== %>`, `<%@ include %>` with circular include detection, and automatic hoisting of `include ...` statements from `<% ... %>` blocks.
 - **Automatic mode detection & zero-`ifdef` bundling:** `web_create()` automatically runs in `WEB_DEV` (hot-reload) under `eui` and switches to `WEB_PROD` (native OS worker pool + auto-registered compiled `.eup` routes) when bundled with `tools/web_build.ex` (`-D WEB_PROD_BUNDLE`). `WEB_DEV` and `WEB_PROD` remain optional overrides for pure `web_route()` APIs.
 - **Two execution modes:**

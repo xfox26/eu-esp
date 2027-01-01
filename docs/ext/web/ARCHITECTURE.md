@@ -1,6 +1,6 @@
 # `eu-web` Architecture, Philosophy, and Lifecycle
 
-> A didactic guide explaining how **eu-web (Euphoria Web Pages)** works under the hood, how it leverages **Threaded Euphoria**'s native multithreading model, and why each design decision was made.
+> A didactic guide explaining how **eu-web (Euphoria Web Pages)** works under the hood, how it leverages **Euphoria MT**'s native multithreading model, and why each design decision was made.
 
 ---
 
@@ -101,7 +101,7 @@ sequenceDiagram
 
 ## 4. Threading Model & Fault Isolation
 
-In **Threaded Euphoria**, every thread created by `thread_create()` receives an **isolated snapshot** of all global and module-level variables from its parent thread — while **C-level handles** (`shared_create`, `mutex_create`, `chan_create`, `shared_freeze`, `syncmap:new`) are shared across all threads.
+In **Euphoria MT**, every thread created by `thread_create()` receives an **isolated snapshot** of all global and module-level variables from its parent thread — while **C-level handles** (`shared_create`, `mutex_create`, `chan_create`, `shared_freeze`, `syncmap:new`) are shared across all threads.
 
 eu-web turns this into a clean concurrency architecture:
 
@@ -273,7 +273,7 @@ Because `std/try.e:try_call()` spawns a short-lived OS thread per call to guaran
 
 ## 9. Standalone mDNS / DNS-SD (`include/ext/web/mdns.e`)
 
-`include/ext/web/mdns.e` (`namespace mdns`) is **100% decoupled** from `server.e`, `http.e`, and all other eu-web modules. It depends only on `threaded_euphoria`'s stdlib (`std/net/socket.e`, `std/thread.e`, `std/text.e`, `std/convert.e`, `std/os.e`, `std/io.e`).
+`include/ext/web/mdns.e` (`namespace mdns`) is **100% decoupled** from `server.e`, `http.e`, and all other eu-web modules. It depends only on `EuphoriaMT`'s stdlib (`std/net/socket.e`, `std/thread.e`, `std/text.e`, `std/convert.e`, `std/os.e`, `std/io.e`).
 
 - **Thread-owned UDP socket:** `mdns_start()` spawns a dedicated OS responder thread that binds `0.0.0.0:5353` (`SO_REUSEADDR`, plus `SO_REUSEPORT` where defined), sets `IP_MULTICAST_TTL = 255` and `IP_MULTICAST_LOOP = 1`, and joins `224.0.0.251`. Creating, using, and closing the socket inside one thread keeps resource ownership simple and unambiguous.
 - **Dynamic service registration:** `mdns_add_service()` updates a mutex-protected `shared_var` read live by the responder thread (avoiding `thread_create()`'s global snapshot limitation) and triggers an immediate multicast announcement covering `PTR`, `SRV`, `TXT`, and `_services._dns-sd._udp.local`.

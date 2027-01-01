@@ -1,7 +1,7 @@
 # AGENTS.md — `eu-web` (Euphoria Web Pages)
 
 ## Project Overview
-- **Project:** **eu-web (Euphoria Web Pages)** v1 for `threaded_euphoria` (Linux & Windows).
+- **Project:** **eu-web (Euphoria Web Pages)** v1 for `EuphoriaMT` (Linux & Windows).
 - **Goal:** Multi-thread HTTP/1.1 server with classic-ASP-style `.eup` dynamic pages, `multipart/form-data` uploads, `WEB_DEV` hot-reload, `WEB_PROD` in-process worker pool, and single-file portable executable bundling via `"WEB1"` binary overlay appended to `euc` output.
 - **Documentation:** See [docs/ext/web/README.md](docs/ext/web/README.md), [docs/ext/web/ARCHITECTURE.md](docs/ext/web/ARCHITECTURE.md), [docs/ext/web/API.md](docs/ext/web/API.md), and [ROADMAP.md](ROADMAP.md).
 - **License:** MIT (Douglas Pereira).
@@ -9,16 +9,16 @@
 ## Project-Specific Overrides (READ FIRST)
 These rules override the general ecosystem defaults for `eu-web`:
 1. **No 2-layer API (simple/full):** `SPEC_API_STYLE.md`'s 2-layer progressive-disclosure API pattern does **not** apply to `eu-web`. Expose one direct, clean public API (`web/server.e`, `web/http.e`, `web/multipart.e`, `web/compiler.e`, `web/overlay.e`).
-2. **No dummy return discards:** Threaded Euphoria supports calling functions without using their return value. Do **not** write `{} = func(...)`, `_ = func(...)`, or other discard workarounds.
+2. **No dummy return discards:** Euphoria MT supports calling functions without using their return value. Do **not** write `{} = func(...)`, `_ = func(...)`, or other discard workarounds.
 
 ## Shared Ecosystem Hub
 Reference `/home/doug/eu-ecosystem/` for applicable standards (ignoring the 2-layer API rule above):
-- `INSIGHTS_SHARED.md` — cross-repo lessons from `threaded_euphoria` (note `[EINS-003]` `-batch </dev/null` for Windows `.exe` under WSL2 interop, `[EINS-006]` global snapshot on `thread_create()`, `[EINS-009]` WSL2 ~3.8 GiB RAM limit `-j2`, `[EINS-010]` `std/thread.e` API).
+- `INSIGHTS_SHARED.md` — cross-repo lessons from `EuphoriaMT` (note `[EINS-003]` `-batch </dev/null` for Windows `.exe` under WSL2 interop, `[EINS-006]` global snapshot on `thread_create()`, `[EINS-009]` WSL2 ~3.8 GiB RAM limit `-j2`, `[EINS-010]` `std/thread.e` API).
 - `CI_MATRIX.md` — target platforms (`linux-x64`, `linux-x86`, `linux-arm64`, `linux-arm`, `windows-x64`, `windows-x86`) and compiler flags.
 - `DOCS_TEMPLATE.md` — `--**` Markdown docstring style if generating API docs with `gen_ext_docs.py`.
 
 ## Local Toolchain (Important)
-- Use the **`threaded_euphoria`** binaries (`v4.2.0-threaded.8`, `6fb90b1`), installed both on `PATH` (`eui`, `euc`, `eutest`) and under `/home/doug/threadEU/source/build-linux-x64/`.
+- Use the **`EuphoriaMT`** binaries (`v4.2.0-threaded.8`, `6fb90b1`), installed both on `PATH` (`eui`, `euc`, `eutest`) and under `/home/doug/threadEU/source/build-linux-x64/`.
 - Cross-platform builds exist under `/home/doug/threadEU/source/build-<platform>/`.
 - Under WSL2 interop, always pass `-batch </dev/null` when running Windows `.exe` binaries and use relative paths.
 
@@ -37,7 +37,7 @@ tests/          # Unit and integration tests
 ```
 
 ## Implementation Notes
-- Keep dependencies strictly within `threaded_euphoria` stdlib (`std/thread.e`, `std/try.e`, `std/net/socket.e`, etc.).
+- Keep dependencies strictly within `EuphoriaMT` stdlib (`std/thread.e`, `std/try.e`, `std/net/socket.e`, etc.).
 - Error isolation: `std/try.e` (`try_call` / `try_proc`) executes a routine inside an isolated OS worker thread under `THREAD_CRASH_ISOLATE`. In `euc` release builds, hardware traps (like unchecked div-by-zero) are omitted unless triggered via `crash()` or `euc -debug`.
 - Ensure Linux and Windows compatibility (path separators, sockets, newline handling).
 - Keep generated artifacts (`.eup_cache/`, `build_gen/`, `tmp/`, `uploads/`) out of Git.

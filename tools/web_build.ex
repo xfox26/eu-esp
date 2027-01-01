@@ -80,7 +80,7 @@ procedure print_usage()
 		"  --public <dir>   Static public directory for WEB1 overlay (default: <app>/public)\n" &
 		"  --gen <dir>      Generated .e output directory (default: build_gen)\n" &
 		"  -o, --out <exe>  Output executable path (default: <app>/web_app[.exe])\n" &
-		"  --euc <path>     Path to threaded_euphoria euc compiler\n" &
+		"  --euc <path>     Path to Euphoria MT euc compiler\n" &
 		"  -h, --help       Show this help message\n"
 	)
 end procedure

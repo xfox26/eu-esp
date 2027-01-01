@@ -3,7 +3,7 @@
 -- Shows ext/web/server.e and ext/web/mdns.e working together while staying
 -- 100% decoupled at library level.
 --
--- Run with the Threaded Euphoria build that provides std/net/socket.e:
+-- Run with the Euphoria MT build that provides std/net/socket.e:
 --   /path/to/eui -i /path/to/include -i include demo/ext/web/mdns-discovery/server.ex --name euphoria-web --port 8080
 
 include std/map.e

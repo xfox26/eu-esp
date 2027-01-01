@@ -1,6 +1,6 @@
 # eu-web — Euphoria Web Pages
 
-Multi-thread HTTP/1.1 server and classic-ASP-style `.eup` dynamic page engine for [Threaded Euphoria](https://github.com/xfox26/threaded_euphoria) (Linux & Windows).
+Multi-thread HTTP/1.1 server and classic-ASP-style `.eup` dynamic page engine for [Euphoria MT](https://github.com/xfox26/EuphoriaMT) (Linux & Windows).
 
 ## Features (v1)
 

@@ -10,9 +10,9 @@ permissions:
   contents: read
 
 env:
-  TEU_TAG: v4.2.0-threaded.11
-  TEU_LINUX_X64_ASSET: threaded-euphoria-4.2.0-linux-x64-dbe55e1.tar.gz
-  TEU_WIN_X64_ASSET: threaded-euphoria-4.2.0-windows-x64-dbe55e1.zip
+  TEU_TAG: v1.0.0
+  TEU_LINUX_X64_ASSET: euphoriamt-1.0.0-linux-x64-*.tar.gz
+  TEU_WIN_X64_ASSET: euphoriamt-1.0.0-windows-x64-*.zip
 
 jobs:
   linux-x64:
@@ -25,11 +25,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends gcc libc6-dev curl
 
-      - name: Download Threaded Euphoria (Linux x64)
+      - name: Download Euphoria MT (Linux x64)
         run: |
           mkdir -p /tmp/teu
-          curl -fsSL "https://github.com/xfox26/threaded_euphoria/releases/download/${TEU_TAG}/${TEU_LINUX_X64_ASSET}" \
-            -o /tmp/teu.tar.gz
+          URL=$(curl -fsSL "https://api.github.com/repos/xfox26/EuphoriaMT/releases/tags/${TEU_TAG}" | python3 -c "import sys,json,fnmatch; d=json.load(sys.stdin); print(next(a['browser_download_url'] for a in d['assets'] if fnmatch.fnmatch(a['name'], '$TEU_LINUX_X64_ASSET')))")
+          curl -fsSL "$URL" -o /tmp/teu.tar.gz
           tar -xzf /tmp/teu.tar.gz -C /tmp/teu
           EUI_PATH=$(find /tmp/teu -type f -name eui | head -n1)
           TEU_BIN=$(dirname "$EUI_PATH")
@@ -89,12 +89,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download Threaded Euphoria (Windows x64)
+      - name: Download Euphoria MT (Windows x64)
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\teu" | Out-Null
           $zip = "$env:RUNNER_TEMP\teu.zip"
-          Invoke-WebRequest -Uri "https://github.com/xfox26/threaded_euphoria/releases/download/$env:TEU_TAG/$env:TEU_WIN_X64_ASSET" -OutFile $zip
+          $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/xfox26/EuphoriaMT/releases/tags/$env:TEU_TAG"
+          $asset = $rel.assets | Where-Object { $_.name -like $env:TEU_WIN_X64_ASSET } | Select-Object -First 1
+          if (-not $asset) { throw "Asset matching $env:TEU_WIN_X64_ASSET not found in $env:TEU_TAG" }
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zip
           Expand-Archive -Path $zip -DestinationPath "$env:RUNNER_TEMP\teu" -Force
           $eui = Get-ChildItem -Path "$env:RUNNER_TEMP\teu" -Filter eui.exe -Recurse | Select-Object -First 1
           $teuBin = $eui.Directory.FullName

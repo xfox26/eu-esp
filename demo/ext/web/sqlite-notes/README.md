@@ -19,7 +19,7 @@ A minimal CRUD web app combining **`eu-web`** (`.eup` server pages + HTTP/1.1 mu
 
 ## Running
 
-From a **Threaded Euphoria Bundle** installation (both `ext/web` and `ext/sqlite` already installed):
+From a **Euphoria MT Bundle** installation (both `ext/web` and `ext/sqlite` already installed):
 
 ```bash
 cd demo/ext/web/sqlite-notes

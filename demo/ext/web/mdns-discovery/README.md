@@ -41,7 +41,7 @@ Combines **`ext/web/server.e`** and the standalone **`ext/web/mdns.e`** module (
 
 ## Running
 
-Requires a `threaded_euphoria` build providing `std/net/socket.e` (e.g. `v4.2.0-threaded.9+` local build). When running from source clones, set `EUINC` so `WEB_DEV` subprocesses also find `std/net/socket.e` and `ext/web/mdns.e`:
+Requires a `EuphoriaMT` build providing `std/net/socket.e` (e.g. `v4.2.0-threaded.9+` local build). When running from source clones, set `EUINC` so `WEB_DEV` subprocesses also find `std/net/socket.e` and `ext/web/mdns.e`:
 
 ```bash
 EUINC="$(pwd)/include:/home/doug/threadEU/include" \

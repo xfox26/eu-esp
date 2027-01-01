@@ -3,7 +3,7 @@
 -- HTML UI is rendered by .eup pages under pages/ (index.eup + partials/).
 -- Action and JSON API routes are registered in server.ex.
 --
--- In a Threaded Euphoria Bundle install:
+-- In a Euphoria MT Bundle install:
 --   cd demo/ext/web/sqlite-notes
 --   eui server.ex --port 8080
 --
