@@ -15,7 +15,7 @@ eu-web is built around four core principles:
    - Static file serving validates path segments and `canonical_path()` to prevent directory escapes.
    - Fatal route errors (`crash()`) are isolated via `THREAD_CRASH_ISOLATE` and converted into HTTP `500` responses without taking down the server.
 3. **Lock-free hot path with native threads:** In `WEB_PROD`, requests run on native OS worker threads (`std/thread.e`). Per-request context is naturally isolated by the VM's per-thread snapshot.
-4. **Single portable executable deployment:** The same app that hot-reloads in `WEB_DEV` compiles via `tools/web_build.ex` into a **single binary** (`WEB_PROD_BUNDLE`) containing the server, C-translated `.eup` pages, and static assets inside an `"WEB1"` binary overlay.
+4. **Single portable executable deployment:** The same app that hot-reloads in `WEB_DEV` compiles via `tools/web_build.ex` into a **single binary** (`WEB_PROD_BUNDLE`) containing the server, C-translated `.eup` pages, and static assets inside a `"WEB1"` binary overlay.
 
 ---
 
@@ -72,7 +72,7 @@ sequenceDiagram
 
 1. **Startup (`web_start`):**
    - Sets crash policy to `THREAD_CRASH_ISOLATE`.
-   - When compiled with `-D WEB_PROD_BUNDLE` (or when an `"WEB1"` footer is detected in `command_line()[1]`), loads the overlay index and freezes small assets with `shared_freeze()`.
+   - When compiled with `-D WEB_PROD_BUNDLE` (or when a `"WEB1"` footer is detected in `command_line()[1]`), loads the overlay index and freezes small assets with `shared_freeze()`.
    - Opens a TCP socket (`AF_INET`, `SOCK_STREAM`, `SO_REUSEADDR`), calls `bind()` and `listen(128)`.
    - Copies server config into `w_*` module variables **before** spawning workers so every thread inherits a ready-to-use snapshot.
    - Creates the buffered channel (`num_workers * 16 + 32`) and starts the native OS worker pool.
@@ -141,18 +141,91 @@ Mode selection is **automatic** in `web_create()`:
 
 ---
 
-## 6. How the `.eup` Preprocessor Works
+## 6. `.eup` Template Language & Tokenizer Contract
 
-`include/ext/web/compiler.e` converts each `.eup` page into a Euphoria module exporting `public procedure web_page_<slug>()`:
+`include/ext/web/compiler.e` defines the canonical `.eup` template grammar, preprocessor, and pure in-memory tokenizer (`web_tokenize_eup()`). IDE, syntax-highlighting, and LSP tooling (such as `eumt-lsp`) should consume `web_tokenize_eup()` directly or match this specification verbatim.
 
-- Plain HTML → `res_write("...")` escaping `\`, `"`, `\r`, `\n`, `\t`, and `\0`.
-- `<% code %>` → raw Euphoria code emitted directly.
-- `<%= expr %>` → `res_write_escaped(expr)` (automatic XSS protection).
-- `<%== expr %>` → `res_write(expr)` (intentional raw HTML).
-- `<%@ include "partials/header.eup" %>` → static preprocessing-time expansion with cycle detection using `canonical_path()` (`a -> b -> a`).
-- The closing `%>` scanner skips Euphoria strings (`"..."`, `'...'`, `` `...` ``) and comments (`--`, `/* */`).
-- `-- @eup:<file>:<line>` markers map generated `.e` code back to original `.eup` lines.
-- **Include hoisting:** `include ...` statements inside `<% ... %>` blocks are automatically hoisted and deduplicated to the top of the generated `.e` module (while preserving line numbers with `-- hoisted:` placeholders), so `.eup` pages can directly import `std/*` or ecosystem libraries such as `ext/sqlite/sqlite.e` or `ext/web/mdns.e`.
+### 6.1 Supported and Unsupported Tags
+
+Only **four** tag delimiters exist in `.eup`:
+
+| Tag | Constant | Purpose | Emitted Euphoria |
+| :--- | :--- | :--- | :--- |
+| `<% code %>` | `EUP_TAG_CODE` (`1`) | Raw Euphoria statements | `code` emitted verbatim |
+| `<%= expr %>` | `EUP_TAG_EXPR_ESCAPED` (`2`) | HTML-escaped output (XSS-safe) | `res_write_escaped(expr)` |
+| `<%== expr %>` | `EUP_TAG_EXPR_RAW` (`3`) | Unescaped raw HTML output | `res_write(expr)` |
+| `<%@ include "..." %>` | `EUP_TAG_DIRECTIVE` (`4`) | Static compile-time file inclusion | Inlined target `.eup` wrapped in begin/end markers |
+
+- **Plain HTML** outside tags is split line-by-line into `res_write("...")` calls escaping `\`, `"`, `\r`, `\n`, `\t`, and `\0`.
+- **Empty `<%= %>` or `<%== %>` expressions** (whitespace only) are rejected during transpilation with `"empty <%= expression at <file>:<line>"` or `"empty <%== expression at <file>:<line>"`.
+- **Explicitly unsupported tags:** `<%-` and `<%#` are **not** special tag sigils in `eu-web`; the tokenizer classifies any `<%` not immediately followed by `=`, `==`, or `@` as `EUP_TAG_CODE`, leaving `-` or `#` inside the code body.
+- **Comments:** There is no dedicated comment tag. `<%-- ...` is simply `EUP_TAG_CODE` starting with a Euphoria `--` line comment. Because closing-delimiter scanning honors Euphoria line comments, `%>` on the **same line** after `--` does not close the tag; put `%>` on the following line (`<%-- comment\n%>`) or use a Euphoria block comment (`<% /* comment */ %>`) for single-line comments.
+
+### 6.2 Delimiter Scanning Rules
+
+Opening tags are matched left-to-right starting at `<%` with longest-prefix precedence (`<%==` before `<%=`, then `<%@`, otherwise `<%`).
+
+Closing `%>` detection depends on the tag kind:
+- **Code & expression tags (`EUP_TAG_CODE`, `EUP_TAG_EXPR_ESCAPED`, `EUP_TAG_EXPR_RAW`):** scanned by `find_tag_end()`, which ignores `%>` occurring inside:
+  - Double-quoted strings `"..."` (with `\` escapes),
+  - Single-quoted character literals `'...'` (with `\` escapes),
+  - Backtick raw strings `` `...` `` (no backslash escaping),
+  - Line comments `-- ...` (until `\n`),
+  - Block comments `/* ... */`.
+- **Directive tags (`EUP_TAG_DIRECTIVE`):** scanned for the next literal `%>` via `match("%>", raw, body_start)`.
+- **Unclosed tags:** reaching EOF without a matching `%>` fails with `sprintf("unclosed <%% tag at %s:%d", {display_file, tag_line})`.
+
+### 6.3 `<%@ include %>` Directive Rules
+
+- Only the `include` directive keyword is supported (case-insensitive ASCII match on `"include"`).
+- The path must be a **static quoted string** using either double quotes (`"..."`) or single quotes (`'...'`). Whitespace between `include` and the opening quote is optional (`<%@ include "a.eup" %>` and `<%@ include"a.eup" %>` are both accepted).
+- Dynamic expressions, unquoted paths, empty/whitespace-only paths, unterminated quotes, and trailing tokens after the closing quote are all compile errors.
+- Relative paths resolve against the directory of the **currently transpiled `.eup` file** (`filesys:dirname(eup_path)`).
+- Transitive includes are tracked with cycle detection using `filesys:canonical_path()` (normalized to forward slashes, lowercased on Windows), rejecting cycles such as `a.eup -> b.eup -> a.eup`.
+
+### 6.4 Top-Level `include` Hoisting
+
+Inside `<% ... %>` code blocks, lines whose trimmed text starts with `"include "` or `"include\t"` are automatically hoisted and deduplicated to the top of the generated `.e` module (skipping the built-in `std/map.e`, `std/error.e`, and `ext/web/http.e` imports). Each hoisted line is replaced in place by `-- hoisted: <stmt>` so original line numbers remain intact. This allows `.eup` pages to import stdlib or ecosystem modules (e.g. `include ext/sqlite/sqlite.e` or `include ext/web/mdns.e`) directly.
+
+### 6.5 Generated `.e` Module, Route Mapping & Partial Exclusion
+
+Each `.eup` page transpiles into a standalone Euphoria module:
+- Header imports `std/map.e`, `std/error.e`, `ext/web/http.e`, plus any hoisted `include` statements.
+- Exports `public procedure web_page_<slug>()` (where `<slug>` converts non-alphanumeric path characters to `_` and prefixes `p_` if the slug starts with a digit).
+- Emits `-- @eup:<file>:<line>` source-location markers before HTML chunks and tag blocks, plus `-- @eup:begin-include:<rel>` / `-- @eup:end-include:<rel>` around expanded includes (used by `WEB_DEV` to map runtime errors back to `.eup` lines).
+- `web_build_project(pages_dir, out_dir)` compiles every non-partial `.eup` page in deterministic sorted order and generates `routes_gen.e` exporting `public function web_get_embedded_routes()`.
+- **Route mapping:**
+  - `index.eup` → `/`
+  - `dir/index.eup` → `/dir`
+  - `about.eup` → `/about`
+  - `users/profile.eup` → `/users/profile`
+- **Partial exclusion:** files inside any `partials/` directory (`partials/...` or `.../partials/...`, case-insensitive) and files whose basename starts with `_` (`_*.eup`) are never exposed as HTTP routes and are excluded from `routes_gen.e`.
+
+### 6.6 `web_tokenize_eup()` Contract (IDE / LSP Consumers)
+
+`public function web_tokenize_eup(sequence raw, sequence display_file = "<memory>")` provides pure, zero-I/O tokenization of `.eup` source text:
+
+- **Return value:** `{ok, tokens, error_msg}`
+  - On success: `{1, tokens, ""}`.
+  - On an unclosed tag: `{0, tokens_so_far, "unclosed <% tag at <display_file>:<line>"}` (preserving all completed tokens scanned prior to the error).
+- **Coordinate system:** all byte offsets and `(line, col)` coordinates are **1-based** (matching Euphoria indexing and `-- @eup:<file>:<line>`). `\n` increments `line` and resets `col = 1`; `\r` is ignored so LF and CRLF sources yield identical column numbers.
+- **Token tuple layout (`EUP_TOK_*`):**
+
+| Index Constant | Value | Meaning |
+| :--- | :---: | :--- |
+| `EUP_TOK_KIND` | `1` | One of `EUP_TAG_CODE` (`1`), `EUP_TAG_EXPR_ESCAPED` (`2`), `EUP_TAG_EXPR_RAW` (`3`), `EUP_TAG_DIRECTIVE` (`4`) |
+| `EUP_TOK_OPEN_POS` | `2` | 1-based byte offset of `<` in `<%` |
+| `EUP_TOK_BODY_START` | `3` | 1-based byte offset of first byte after the opening delimiter (`<%`, `<%=`, `<%==`, or `<%@`) |
+| `EUP_TOK_BODY_END` | `4` | 1-based byte offset of last byte before `%>` (`BODY_END < BODY_START` when empty, e.g. `<%%>`) |
+| `EUP_TOK_CLOSE_POS` | `5` | 1-based byte offset of `%` in `%>` |
+| `EUP_TOK_START_LINE` | `6` | 1-based line number of `BODY_START` (same line as `OPEN_POS`) |
+| `EUP_TOK_START_COL` | `7` | 1-based column number of `BODY_START` |
+| `EUP_TOK_END_LINE` | `8` | 1-based line number of position immediately after `BODY_END` (i.e. `CLOSE_POS`) |
+| `EUP_TOK_END_COL` | `9` | 1-based column number of position immediately after `BODY_END` (i.e. `CLOSE_POS`) |
+| `EUP_TOK_INNER` | `10` | Raw body slice `raw[BODY_START .. BODY_END]`, or `""` when `BODY_END < BODY_START` |
+| `EUP_TOK_EXTRA` | `11` | `{}` for code/expression tags; `{inc_ok, path_or_err, path_start, path_end}` for `EUP_TAG_DIRECTIVE` |
+
+For `EUP_TAG_DIRECTIVE`, when `inc_ok = 1`, `path_start` and `path_end` are 1-based byte offsets into `raw` such that `raw[path_start .. path_end]` equals the unquoted include path string (supporting both `"..."` and `'...'`), enabling exact go-to-definition and diagnostic underlining in LSP clients. When `inc_ok = 0`, `path_start` and `path_end` are `0` and `path_or_err` holds the parser error message.
 
 ---
 

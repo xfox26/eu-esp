@@ -6,7 +6,7 @@
 
 | Module | Summary | Exports |
 | :--- | :--- | :--- |
-| [`compiler.e`](#compilere) | `.eup` to `.e` template preprocessor and `routes_gen.e` generator. | 5 routines, 0 constants |
+| [`compiler.e`](#compilere) | `.eup` to `.e` template preprocessor and `routes_gen.e` generator. | 6 routines, 15 constants |
 | [`http.e`](#httpe) | Per-request/thread HTTP context API (`req_*`, `res_*`, `session_*`, `app_*`, | 49 routines, 0 constants |
 | [`mdns.e`](#mdnse) | Standalone mDNS (RFC 6762) and DNS-SD (RFC 6763) responder and resolver. | 10 routines, 0 constants |
 | [`multipart.e`](#multiparte) | Safe `multipart/form-data` parser with configurable `max_upload_bytes`, | 3 routines, 0 constants |
@@ -23,7 +23,43 @@ Supported tags:
 - `<%== expr %>` — raw unescaped output via `res_write(expr)`
 - `<%@ include "relative/path.eup" %>` — static include with cycle detection
 
+### Constants
+
+| Name | Value | Description |
+| :--- | :--- | :--- |
+| `EUP_TAG_CODE` | `1` | `<% code %>` |
+| `EUP_TAG_EXPR_ESCAPED` | `2` | `<%= expr %>` |
+| `EUP_TAG_EXPR_RAW` | `3` | `<%== expr %>` |
+| `EUP_TAG_DIRECTIVE` | `4` | `<%@ directive %>` |
+| `EUP_TOK_KIND` | `1` | one of `EUP_TAG_*` |
+| `EUP_TOK_OPEN_POS` | `2` | 1-based byte offset of `<` in `<%` |
+| `EUP_TOK_BODY_START` | `3` | 1-based byte offset of first char inside body |
+| `EUP_TOK_BODY_END` | `4` | 1-based byte offset of last char inside body (may be < BODY_START if empty) |
+| `EUP_TOK_CLOSE_POS` | `5` | 1-based byte offset of `%` in `%>` |
+| `EUP_TOK_START_LINE` | `6` | 1-based line of `BODY_START` |
+| `EUP_TOK_START_COL` | `7` | 1-based column of `BODY_START` |
+| `EUP_TOK_END_LINE` | `8` | 1-based line of position immediately after `BODY_END` |
+| `EUP_TOK_END_COL` | `9` | 1-based column of position immediately after `BODY_END` |
+| `EUP_TOK_INNER` | `10` | raw body slice `raw[BODY_START .. BODY_END]` |
+| `EUP_TOK_EXTRA` | `11` | `{}` for code/expr; `{ok, path_or_err, path_start, path_end}` for `EUP_TAG_DIRECTIVE` |
+
 ### Routines
+
+#### `web_tokenize_eup`
+
+```euphoria
+public function web_tokenize_eup(sequence raw, sequence display_file = "<memory>")
+```
+
+Tokenize `.eup` template source into exact tag spans without performing disk I/O.
+
+Reuses `find_tag_end()`, which skips Euphoria string literals (`"..."`, `'...'`, `` `...` ``)
+and comments (`--`, `/* */`) for code/expression tags, and literal `%>` for directive tags.
+
+Line and column coordinates are 1-based; `\n` increments the line and resets column to 1,
+while `\r` is ignored so LF and CRLF inputs produce identical column coordinates.
+
+Returns `{1, tokens, ""}` on success, or `{0, tokens_so_far, error_msg}` on unclosed tag.
 
 #### `web_compiler_last_error`
 

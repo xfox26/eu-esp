@@ -50,7 +50,7 @@ Copy only `demo/web_app` (no `pages/` or `public/` needed) to any directory and 
 ## Documentation
 
 - [Architecture, Philosophy & Lifecycle Guide](./ARCHITECTURE.md) — Didactic walkthrough of how eu-web works, threading, `WEB_DEV` vs `WEB_PROD` vs `WEB_PROD_BUNDLE`, and the `"WEB1"` overlay.
-- [API Reference](./API.md) — Generated from `--**` docstrings across `include/ext/web/*.e` (87 routines, 4 constants).
+- [API Reference](./API.md) — Generated from `--**` docstrings across `include/ext/web/*.e` (88 routines, 19 constants).
 - [Benchmarks & Edge-Case Report](../../../benchmarks/RESULTS.md) — Real `euc` measurements, bug findings, and v1.1 performance notes.
 - [Demos](../../../demo/ext/web/README.md) — Runnable example apps (`simple-server`, `sqlite-notes`, `mdns-discovery`).
 - [Roadmap](../../../ROADMAP.md) — Implementation blocks and validation tracking.

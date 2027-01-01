@@ -40,7 +40,7 @@ eutest -verbose tests/test_http.ex tests/test_compiler.ex tests/test_overlay.ex 
 - [Demos](demo/ext/web/README.md) (`simple-server`, `sqlite-notes`, `mdns-discovery`)
 - [Documentation Overview](docs/ext/web/README.md)
 - [Architecture, Philosophy & Lifecycle](docs/ext/web/ARCHITECTURE.md)
-- [API Reference](docs/ext/web/API.md) — all 87 public routines and 4 constants in `include/ext/web/*.e`
+- [API Reference](docs/ext/web/API.md) — all 88 public routines and 19 constants in `include/ext/web/*.e`
 - [Benchmarks & Edge-Case Report](benchmarks/RESULTS.md)
 - [Roadmap](ROADMAP.md) — all v1 blocks completed (0–10)
 - [Agent Conventions](AGENTS.md)

@@ -13,6 +13,27 @@ include std/io.e
 include std/filesys.e
 include std/text.e
 
+--** Tag kind constants returned by `web_tokenize_eup()`.
+public constant
+	EUP_TAG_CODE         = 1,  -- `<% code %>`
+	EUP_TAG_EXPR_ESCAPED = 2,  -- `<%= expr %>`
+	EUP_TAG_EXPR_RAW     = 3,  -- `<%== expr %>`
+	EUP_TAG_DIRECTIVE    = 4   -- `<%@ directive %>`
+
+--** Token tuple field indices returned by `web_tokenize_eup()`.
+public constant
+	EUP_TOK_KIND       = 1,  -- one of `EUP_TAG_*`
+	EUP_TOK_OPEN_POS   = 2,  -- 1-based byte offset of `<` in `<%`
+	EUP_TOK_BODY_START = 3,  -- 1-based byte offset of first char inside body
+	EUP_TOK_BODY_END   = 4,  -- 1-based byte offset of last char inside body (may be < BODY_START if empty)
+	EUP_TOK_CLOSE_POS  = 5,  -- 1-based byte offset of `%` in `%>`
+	EUP_TOK_START_LINE = 6,  -- 1-based line of `BODY_START`
+	EUP_TOK_START_COL  = 7,  -- 1-based column of `BODY_START`
+	EUP_TOK_END_LINE   = 8,  -- 1-based line of position immediately after `BODY_END`
+	EUP_TOK_END_COL    = 9,  -- 1-based column of position immediately after `BODY_END`
+	EUP_TOK_INNER      = 10, -- raw body slice `raw[BODY_START .. BODY_END]`
+	EUP_TOK_EXTRA      = 11  -- `{}` for code/expr; `{ok, path_or_err, path_start, path_end}` for `EUP_TAG_DIRECTIVE`
+
 sequence g_last_error = ""
 
 -- ============================================================================
@@ -59,18 +80,24 @@ function canon_key(sequence path)
 	return cp
 end function
 
-function count_newlines(sequence s, integer upto)
-	integer n = 0
-	integer lim = upto
+-- Advance 1-based `(line, col)` across `s[from_pos .. to_pos]`.
+-- Increments `line` and resets `col = 1` on `\n`; ignores `\r` so LF and CRLF
+-- inputs produce identical column coordinates on every line.
+function advance_line_col(sequence s, integer from_pos, integer to_pos, integer line, integer col)
+	integer lim = to_pos
 	if lim > length(s) then
 		lim = length(s)
 	end if
-	for i = 1 to lim do
-		if s[i] = '\n' then
-			n += 1
+	for k = from_pos to lim do
+		integer c = s[k]
+		if c = '\n' then
+			line += 1
+			col = 1
+		elsif c != '\r' then
+			col += 1
 		end if
 	end for
-	return n
+	return {line, col}
 end function
 
 function escape_eu_string(sequence s)
@@ -151,42 +178,58 @@ function find_tag_end(sequence src, integer start_pos)
 	return 0
 end function
 
--- Parse `<%@ include "path" %>` directive body (without `<%@` and `%>`).
--- Returns `{1, rel_path}` on valid include directive, or `{0, error_msg}`.
-function parse_include_directive(sequence body)
-	sequence t = text:trim(body)
+-- Parse `<%@ include "path" %>` (or single-quoted `'path'`) directive body (without `<%@` and `%>`).
+-- Returns `{1, rel_path, rel_start_in_body, rel_end_in_body}` (1-based byte offsets inside `body`)
+-- on a valid include directive, or `{0, error_msg, 0, 0}` on failure.
+function parse_include_directive_ex(sequence body)
+	sequence t_head = text:trim_head(body)
+	integer lead = length(body) - length(t_head)
+	sequence t = text:trim_tail(t_head)
 	if length(t) < 7 or not equal(text:lower(t[1 .. 7]), "include") then
-		return {0, "unsupported directive: " & t}
+		return {0, "unsupported directive: " & t, 0, 0}
 	end if
 	if length(t) = 7 then
-		return {0, "missing include path"}
+		return {0, "missing include path", 0, 0}
 	end if
 	integer sep = t[8]
 	if sep != ' ' and sep != '\t' and sep != '\r' and sep != '\n' and sep != '"' and sep != '\'' then
-		return {0, "unsupported directive: " & t}
+		return {0, "unsupported directive: " & t, 0, 0}
 	end if
 
-	sequence rest = text:trim(t[8 .. $])
+	sequence after_kw = t[8 .. $]
+	sequence rest_head = text:trim_head(after_kw)
+	integer rest_lead = length(after_kw) - length(rest_head)
+	sequence rest = text:trim_tail(rest_head)
 	if length(rest) < 2 then
-		return {0, "missing quoted include path"}
+		return {0, "missing quoted include path", 0, 0}
 	end if
 	integer q = rest[1]
 	if q != '"' and q != '\'' then
-		return {0, "include path must be quoted"}
+		return {0, "include path must be quoted", 0, 0}
 	end if
 	integer end_q = find(q, rest, 2)
 	if end_q = 0 then
-		return {0, "unterminated quote in include directive"}
+		return {0, "unterminated quote in include directive", 0, 0}
 	end if
 	sequence rel = rest[2 .. end_q - 1]
 	if length(text:trim(rel)) = 0 then
-		return {0, "empty include path"}
+		return {0, "empty include path", 0, 0}
 	end if
 	sequence trailing = text:trim(rest[end_q + 1 .. $])
 	if length(trailing) > 0 then
-		return {0, "unexpected text after include path: " & trailing}
+		return {0, "unexpected text after include path: " & trailing, 0, 0}
 	end if
-	return {1, rel}
+	integer rest_pos = lead + 8 + rest_lead
+	integer rel_start = rest_pos + 1
+	integer rel_end = rest_pos + end_q - 2
+	return {1, rel, rel_start, rel_end}
+end function
+
+-- Parse `<%@ include "path" %>` directive body (without `<%@` and `%>`).
+-- Returns `{1, rel_path}` on valid include directive, or `{0, error_msg}`.
+function parse_include_directive(sequence body)
+	sequence res = parse_include_directive_ex(body)
+	return {res[1], res[2]}
 end function
 
 -- Emit static HTML text chunk as `res_write("...")` statements with line markers.
@@ -301,6 +344,119 @@ function add_unique(sequence list, sequence item)
 	return append(list, item)
 end function
 
+--**
+-- Tokenize `.eup` template source into exact tag spans without performing disk I/O.
+--
+-- Reuses `find_tag_end()`, which skips Euphoria string literals (`"..."`, `'...'`, `` `...` ``)
+-- and comments (`--`, `/* */`) for code/expression tags, and literal `%>` for directive tags.
+--
+-- Line and column coordinates are 1-based; `\n` increments the line and resets column to 1,
+-- while `\r` is ignored so LF and CRLF inputs produce identical column coordinates.
+--
+-- Returns `{1, tokens, ""}` on success, or `{0, tokens_so_far, error_msg}` on unclosed tag.
+public function web_tokenize_eup(sequence raw, sequence display_file = "<memory>")
+	sequence tokens = {}
+	integer n = length(raw)
+	integer i = 1
+	integer line = 1
+	integer col = 1
+
+	while i <= n do
+		integer open_pos = match("<%", raw, i)
+		if open_pos = 0 then
+			exit
+		end if
+
+		if open_pos > i then
+			sequence lc = advance_line_col(raw, i, open_pos - 1, line, col)
+			line = lc[1]
+			col = lc[2]
+		end if
+
+		integer tag_line = line
+		integer tag_kind = EUP_TAG_CODE
+		integer delim_len = 2
+		integer body_start = open_pos + 2
+
+		if body_start <= n then
+			integer ch = raw[body_start]
+			if ch = '=' then
+				if body_start + 1 <= n and raw[body_start + 1] = '=' then
+					tag_kind = EUP_TAG_EXPR_RAW
+					delim_len = 4
+					body_start += 2
+				else
+					tag_kind = EUP_TAG_EXPR_ESCAPED
+					delim_len = 3
+					body_start += 1
+				end if
+			elsif ch = '@' then
+				tag_kind = EUP_TAG_DIRECTIVE
+				delim_len = 3
+				body_start += 1
+			end if
+		end if
+
+		integer start_line = tag_line
+		integer start_col = col + delim_len
+
+		integer close_pos = 0
+		if body_start <= n then
+			if tag_kind = EUP_TAG_DIRECTIVE then
+				close_pos = match("%>", raw, body_start)
+			else
+				close_pos = find_tag_end(raw, body_start)
+			end if
+		end if
+
+		if close_pos = 0 then
+			return {0, tokens, sprintf("unclosed <%% tag at %s:%d", {display_file, tag_line})}
+		end if
+
+		integer body_end = close_pos - 1
+		sequence inner = ""
+		if body_end >= body_start then
+			inner = raw[body_start .. body_end]
+		end if
+
+		sequence end_lc = advance_line_col(raw, body_start, body_end, start_line, start_col)
+		integer end_line = end_lc[1]
+		integer end_col = end_lc[2]
+
+		sequence extra = {}
+		if tag_kind = EUP_TAG_DIRECTIVE then
+			sequence inc = parse_include_directive_ex(inner)
+			if inc[1] = 1 then
+				integer path_start = body_start + inc[3] - 1
+				integer path_end = body_start + inc[4] - 1
+				extra = {1, inc[2], path_start, path_end}
+			else
+				extra = {0, inc[2], 0, 0}
+			end if
+		end if
+
+		tokens = append(tokens, {
+			tag_kind,
+			open_pos,
+			body_start,
+			body_end,
+			close_pos,
+			start_line,
+			start_col,
+			end_line,
+			end_col,
+			inner,
+			extra
+		})
+
+		line = end_line
+		col = end_col + 2
+		i = close_pos + 2
+	end while
+
+	return {1, tokens, ""}
+end function
+
 -- Recursive preprocessor.
 -- Returns `{1, body_code, includes}` or `{0, error_msg, includes}`.
 function transpile_recursive(sequence eup_path, sequence stack, sequence includes)
@@ -321,61 +477,32 @@ function transpile_recursive(sequence eup_path, sequence stack, sequence include
 	sequence next_stack = append(stack, key)
 	sequence display_file = norm_slashes(eup_path)
 	sequence base_dir = filesys:dirname(eup_path)
-	sequence out = ""
 
+	sequence tok_res = web_tokenize_eup(raw, display_file)
+	if tok_res[1] = 0 then
+		return {0, tok_res[3], includes}
+	end if
+	sequence tokens = tok_res[2]
+
+	sequence out = ""
 	integer n = length(raw)
-	integer i = 1
+	integer prev_pos = 1
 	integer line = 1
 
-	while i <= n do
-		integer open_pos = match("<%", raw, i)
-		if open_pos = 0 then
-			out &= emit_html_chunk(raw[i .. $], display_file, line)
-			exit
+	for idx = 1 to length(tokens) do
+		sequence tok = tokens[idx]
+		integer open_pos = tok[EUP_TOK_OPEN_POS]
+		integer close_pos = tok[EUP_TOK_CLOSE_POS]
+		integer tag_line = tok[EUP_TOK_START_LINE]
+		integer tag_kind = tok[EUP_TOK_KIND]
+		sequence inner = tok[EUP_TOK_INNER]
+
+		if open_pos > prev_pos then
+			out &= emit_html_chunk(raw[prev_pos .. open_pos - 1], display_file, line)
 		end if
-
-		if open_pos > i then
-			sequence html = raw[i .. open_pos - 1]
-			out &= emit_html_chunk(html, display_file, line)
-			line += count_newlines(html, length(html))
-		end if
-
-		integer tag_line = line
-		integer tag_kind = 0   -- 0=code, 1=escaped expr, 2=raw expr, 3=directive
-		integer body_start = open_pos + 2
-
-		if body_start <= n then
-			integer ch = raw[body_start]
-			if ch = '=' then
-				if body_start + 1 <= n and raw[body_start + 1] = '=' then
-					tag_kind = 2
-					body_start += 2
-				else
-					tag_kind = 1
-					body_start += 1
-				end if
-			elsif ch = '@' then
-				tag_kind = 3
-				body_start += 1
-			end if
-		end if
-
-		integer close_pos = 0
-		if tag_kind = 3 then
-			close_pos = match("%>", raw, body_start)
-		else
-			close_pos = find_tag_end(raw, body_start)
-		end if
-
-		if close_pos = 0 then
-			return {0, sprintf("unclosed <%% tag at %s:%d", {display_file, tag_line}), includes}
-		end if
-
-		sequence inner = raw[body_start .. close_pos - 1]
-		integer inner_newlines = count_newlines(inner, length(inner))
 
 		switch tag_kind do
-			case 0 then
+			case EUP_TAG_CODE then
 				-- Raw Euphoria code
 				out &= sprintf("-- @eup:%s:%d\n", {display_file, tag_line})
 				out &= inner
@@ -383,7 +510,7 @@ function transpile_recursive(sequence eup_path, sequence stack, sequence include
 					out = append(out, '\n')
 				end if
 
-			case 1 then
+			case EUP_TAG_EXPR_ESCAPED then
 				-- Escaped expression `<%= expr %>`
 				sequence expr = text:trim(inner)
 				if length(expr) = 0 then
@@ -392,7 +519,7 @@ function transpile_recursive(sequence eup_path, sequence stack, sequence include
 				out &= sprintf("-- @eup:%s:%d\n", {display_file, tag_line})
 				out &= "res_write_escaped(" & expr & ")\n"
 
-			case 2 then
+			case EUP_TAG_EXPR_RAW then
 				-- Raw unescaped expression `<%== expr %>`
 				sequence expr = text:trim(inner)
 				if length(expr) = 0 then
@@ -401,9 +528,9 @@ function transpile_recursive(sequence eup_path, sequence stack, sequence include
 				out &= sprintf("-- @eup:%s:%d\n", {display_file, tag_line})
 				out &= "res_write(" & expr & ")\n"
 
-			case 3 then
+			case EUP_TAG_DIRECTIVE then
 				-- Directive `<%@ include "rel/path.eup" %>`
-				sequence inc = parse_include_directive(inner)
+				sequence inc = tok[EUP_TOK_EXTRA]
 				if inc[1] = 0 then
 					return {0, sprintf("%s at %s:%d", {inc[2], display_file, tag_line}), includes}
 				end if
@@ -423,9 +550,13 @@ function transpile_recursive(sequence eup_path, sequence stack, sequence include
 				out &= sprintf("-- @eup:end-include:%s\n", {inc_rel})
 		end switch
 
-		line = tag_line + inner_newlines
-		i = close_pos + 2
-	end while
+		line = tok[EUP_TOK_END_LINE]
+		prev_pos = close_pos + 2
+	end for
+
+	if prev_pos <= n then
+		out &= emit_html_chunk(raw[prev_pos .. $], display_file, line)
+	end if
 
 	return {1, out, includes}
 end function
